@@ -4,26 +4,16 @@ This module lives outside the mazegen package, so the reusable
 generator does not need to know anything about the config format.
 
 Pipeline (nothing is caught inside it; the caller catches ConfigError):
-    try_open_config:   path      -> list[str]       (I/O errors)
-    parse_format_file: list[str] -> dict[str, str]  (KEY=VALUE format, keys)
-    check_value_file:  dict      -> Config          (types)
+    try_open_config:         path      -> list[str]       (I/O errors)
+    parse_format_file:       list[str] -> dict[str, str]  (KEY=VALUE format)
+    Config.check_value_file: dict      -> Config          (keys, types)
 
 Whether the values make a valid maze (positive size, ENTRY/EXIT inside
 the grid, ENTRY != EXIT) is checked by MazeGenerator, not here.
 """
 
 from dataclasses import dataclass
-
-REQUIRED_KEYS: tuple[str, ...] = (
-    "WIDTH",
-    "HEIGHT",
-    "ENTRY",
-    "EXIT",
-    "OUTPUT_FILE",
-    "PERFECT",
-)
-OPTIONAL_KEYS: tuple[str, ...] = ("SEED",)
-ALLOWED_KEYS: tuple[str, ...] = REQUIRED_KEYS + OPTIONAL_KEYS
+from typing import ClassVar
 
 
 class ConfigError(Exception):
@@ -33,6 +23,10 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Config:
     """Configuration values converted to Python types.
+
+    Config also decides which keys the file must and may contain.
+    Build it from the output of parse_format_file with
+    Config.check_value_file.
 
     Attributes:
         width: Maze width in cells.
@@ -45,6 +39,17 @@ class Config:
         seed: Random seed, or None if SEED is not set.
     """
 
+    REQUIRED_KEYS: ClassVar[tuple[str, ...]] = (
+        "WIDTH",
+        "HEIGHT",
+        "ENTRY",
+        "EXIT",
+        "OUTPUT_FILE",
+        "PERFECT",
+    )
+    OPTIONAL_KEYS: ClassVar[tuple[str, ...]] = ("SEED",)
+    ALLOWED_KEYS: ClassVar[tuple[str, ...]] = REQUIRED_KEYS + OPTIONAL_KEYS
+
     width: int
     height: int
     entry: tuple[int, int]
@@ -52,6 +57,37 @@ class Config:
     output_file: str
     perfect: bool
     seed: int | None = None
+
+    @classmethod
+    def check_value_file(cls, raw: dict[str, str]) -> "Config":
+        """Check the set of keys and convert the raw values.
+
+        Args:
+            raw: Mapping returned by parse_format_file.
+
+        Returns:
+            The parsed configuration.
+
+        Raises:
+            ConfigError: If a key is unknown or missing, or a value
+                cannot be converted to its type.
+        """
+        unknown = [key for key in raw if key not in cls.ALLOWED_KEYS]
+        if unknown:
+            raise ConfigError(f"unknown keys: {', '.join(unknown)}")
+        missing = [key for key in cls.REQUIRED_KEYS if key not in raw]
+        if missing:
+            raise ConfigError(f"missing required keys: {', '.join(missing)}")
+        seed = raw.get("SEED")
+        return cls(
+            width=_parse_int("WIDTH", raw["WIDTH"]),
+            height=_parse_int("HEIGHT", raw["HEIGHT"]),
+            entry=_parse_coord("ENTRY", raw["ENTRY"]),
+            exit_pos=_parse_coord("EXIT", raw["EXIT"]),
+            output_file=raw["OUTPUT_FILE"],
+            perfect=_parse_bool("PERFECT", raw["PERFECT"]),
+            seed=None if seed is None else _parse_int("SEED", seed),
+        )
 
 
 def validate_config(path: str) -> Config:
@@ -68,7 +104,7 @@ def validate_config(path: str) -> Config:
     """
     lines = try_open_config(path)
     raw = parse_format_file(lines)
-    config = check_value_file(raw)
+    config = Config.check_value_file(raw)
     return config
 
 
@@ -100,10 +136,11 @@ def try_open_config(path: str) -> list[str]:
 
 
 def parse_format_file(lines: list[str]) -> dict[str, str]:
-    """Check the KEY=VALUE format of each line and the set of keys.
+    """Check the KEY=VALUE format of each line.
 
     Empty lines and lines starting with '#' are skipped. Keys are
-    upper-cased, so lower-case keys are accepted too.
+    upper-cased, so lower-case keys are accepted too. Which keys are
+    allowed is checked by Config.check_value_file, not here.
 
     Args:
         lines: Lines of the configuration file.
@@ -112,8 +149,7 @@ def parse_format_file(lines: list[str]) -> dict[str, str]:
         A mapping from upper-case keys to raw string values.
 
     Raises:
-        ConfigError: If a line is malformed, a key is unknown or
-            appears twice, or a required key is missing.
+        ConfigError: If a line is malformed or a key appears twice.
     """
     raw: dict[str, str] = {}
     for num, line in enumerate(lines, start=1):
@@ -129,12 +165,36 @@ def parse_format_file(lines: list[str]) -> dict[str, str]:
             raise ConfigError(f"line {num}: missing key: {text!r}")
         if not value:
             raise ConfigError(f"line {num}: missing value for {key}")
-        if key not in ALLOWED_KEYS:
-            raise ConfigError(f"line {num}: unknown key {key}")
         if key in raw:
             raise ConfigError(f"line {num}: duplicate key {key}")
         raw[key] = value
-    missing = [key for key in REQUIRED_KEYS if key not in raw]
-    if missing:
-        raise ConfigError(f"missing required keys: {', '.join(missing)}")
     return raw
+
+
+def _parse_int(key: str, value: str) -> int:
+    """Convert the value of key to an int."""
+    try:
+        return int(value)
+    except ValueError as e:
+        raise ConfigError(f"{key}: expected an integer, got {value!r}") from e
+
+
+def _parse_coord(key: str, value: str) -> tuple[int, int]:
+    """Convert an "x,y" value of key to a tuple of two ints."""
+    parts = value.split(",")
+    if len(parts) != 2:
+        raise ConfigError(f"{key}: expected x,y, got {value!r}")
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError as e:
+        raise ConfigError(f"{key}: expected x,y, got {value!r}") from e
+
+
+def _parse_bool(key: str, value: str) -> bool:
+    """Convert a True/False value of key to a bool, ignoring case."""
+    lowered = value.lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    raise ConfigError(f"{key}: expected True or False, got {value!r}")
