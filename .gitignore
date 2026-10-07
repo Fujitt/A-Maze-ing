@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+
+# 型チェック / テストのキャッシュ
+.mypy_cache/
+.pytest_cache/
+
+# 仮想環境
+.venv/
+venv/
+
+# パッケージのビルドで生成されるもの
+build/
+*.egg-info/
