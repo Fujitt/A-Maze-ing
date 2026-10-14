@@ -1,45 +1,16 @@
-"""Check the arguments given to MazeGenerator.
+"""Check the types of the arguments given to Maze.
 
-MazeGenerator can be used without the config file, so it cannot trust
-its arguments. Like validate_config, the checks run in two steps:
+Maze can be used without the config file, so it cannot trust its
+arguments. Like validate_config, the checks run in two steps:
 
-    check_arg_types:  arguments -> None  (Python types, TypeError)
-    check_arg_values: arguments -> None  (valid maze, ValueError)
+    check_arg_types:   Maze.__init__           (Python types, TypeError)
+    _check_arg_values: MazeGenerator.__init__  (valid maze, ValueError)
 
-check_arg_values compares and unpacks the values, so it must run after
-check_arg_types. validate_maze_args runs both in this order.
+Only the first step is in this file. The second one is in
+maze_generator, because it checks the rules of the maze. It compares
+and unpacks the values, so Maze runs check_arg_types before it creates
+MazeGenerator.
 """
-
-from .pattern_ft import pattern_cells
-
-
-def validate_maze_args(
-    width: int,
-    height: int,
-    *,
-    entry: tuple[int, int],
-    exit_: tuple[int, int],
-    perfect: bool,
-    seed: int | None,
-) -> None:
-    """Check the types of the arguments, then their values.
-
-    Args:
-        width: Maze width in cells.
-        height: Maze height in cells.
-        entry: Entry cell as (x, y).
-        exit_: Exit cell as (x, y).
-        perfect: Whether the maze must be perfect.
-        seed: Random seed, or None.
-
-    Raises:
-        TypeError: If an argument has the wrong type.
-        ValueError: If the values do not make a valid maze.
-    """
-    check_arg_types(
-        width, height, entry=entry, exit_=exit_, perfect=perfect, seed=seed
-    )
-    check_arg_values(width, height, entry=entry, exit_=exit_)
 
 
 def check_arg_types(
@@ -51,10 +22,10 @@ def check_arg_types(
     perfect: object,
     seed: object,
 ) -> None:
-    """Check that each argument has the type MazeGenerator expects.
+    """Check that each argument has the type Maze expects.
 
     The parameters are typed as object because this function is there
-    to catch callers that do not follow the type hints of MazeGenerator.
+    to catch callers that do not follow the type hints of Maze.
 
     Args:
         width: Expected to be an int.
@@ -75,43 +46,6 @@ def check_arg_types(
         raise TypeError(f"perfect: expected bool, got {_type_name(perfect)}")
     if seed is not None and not _is_int(seed):
         raise TypeError(f"seed: expected int or None, got {_type_name(seed)}")
-
-
-def check_arg_values(
-    width: int,
-    height: int,
-    *,
-    entry: tuple[int, int],
-    exit_: tuple[int, int],
-) -> None:
-    """Check that the values make a valid maze.
-
-    Run check_arg_types first. perfect and seed are not checked here:
-    once their types are right, every value is usable (random.Random
-    accepts any int).
-
-    Args:
-        width: Maze width in cells.
-        height: Maze height in cells.
-        entry: Entry cell as (x, y).
-        exit_: Exit cell as (x, y).
-
-    Raises:
-        ValueError: If the size is not positive, entry or exit is
-            outside the maze or on the "42" pattern, or entry and exit
-            are the same cell.
-    """
-    for name, size in (("width", width), ("height", height)):
-        if size <= 0:
-            raise ValueError(f"{name}: must be positive, got {size}")
-    _check_in_maze("entry", entry, width, height)
-    _check_in_maze("exit", exit_, width, height)
-    if entry == exit_:
-        raise ValueError(f"entry and exit must be different, both are {entry}")
-    cells = pattern_cells(width, height)
-    for name, cell in (("entry", entry), ("exit", exit_)):
-        if cell in cells:
-            raise ValueError(f'{name}: {cell} is on the "42" pattern')
 
 
 def _is_int(value: object) -> bool:
@@ -137,15 +71,3 @@ def _check_coord(name: str, value: object) -> None:
         raise TypeError(f"{name}: expected a tuple (x, y), got {value!r}")
     if not (_is_int(value[0]) and _is_int(value[1])):
         raise TypeError(f"{name}: expected two ints, got {value!r}")
-
-
-def _check_in_maze(
-    name: str, cell: tuple[int, int], width: int, height: int
-) -> None:
-    """Raise ValueError unless cell is inside a width x height maze."""
-    x, y = cell
-    if not (0 <= x < width and 0 <= y < height):
-        raise ValueError(
-            f"{name}: {cell} is outside the maze "
-            f"(x: 0-{width - 1}, y: 0-{height - 1})"
-        )

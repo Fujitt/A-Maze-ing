@@ -2,7 +2,7 @@
 
 The position of "42" depends only on the maze size, so it can be
 computed before the maze exists. maze_generator uses pattern_cells to
-draw "42" and maze_validate uses it to reject an entry or exit on it.
+draw "42" and to reject an entry or exit on it.
 """
 
 _FORTY_CELL_SET: list[str] = [
