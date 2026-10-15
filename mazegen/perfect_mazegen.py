@@ -1,13 +1,32 @@
 import random
 
-from .walls import break_wall
+from .walls import CLOSED_CELL, DIRECTIONS, break_wall, is_path_cell
 
 
 def break_candidate(
     grid: list[list[int]],
     cell: tuple[int, int]
 ) -> list[tuple[int, int]]:
-    pass
+    """Return the cells next to cell that the search has not reached.
+
+    A cell the search has reached has at least one wall opened, so a
+    cell not reached yet is still CLOSED_CELL. "42" cells are
+    FT_PATTERN_CELL, so they are never returned.
+
+    Args:
+        grid: Grid being carved, indexed as grid[y][x].
+        cell: Current cell (x, y) of the search.
+
+    Returns:
+        The cells (x, y), in the order of DIRECTIONS (N, E, S, W).
+    """
+    x, y = cell
+    return [
+        (x + dx, y + dy)
+        for dx, dy, _, _ in DIRECTIONS
+        if is_path_cell(grid, (x + dx, y + dy))
+        and grid[y + dy][x + dx] == CLOSED_CELL
+    ]
 
 
 def make_perfect(
