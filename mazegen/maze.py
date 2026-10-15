@@ -48,13 +48,23 @@ class Maze:
         """
         try:
             check_arg_types(
-                width, height, entry=entry, exit_=exit_, perfect=perfect, seed=seed
+                width,
+                height,
+                entry=entry,
+                exit_=exit_,
+                perfect=perfect,
+                seed=seed,
             )
         except TypeError as e:
             raise MazeError(e)
         try:
             self._generator = MazeGenerator(
-                width, height, entry=entry, exit_=exit_, perfect=perfect, seed=seed
+                width,
+                height,
+                entry=entry,
+                exit_=exit_,
+                perfect=perfect,
+                seed=seed,
             )
         except ValueError as e:
             raise MazeError(e)
