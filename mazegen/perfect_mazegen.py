@@ -1,11 +1,6 @@
 import random
 
-
-def break_wall(
-        grid: list[list[int]],
-    cell_start: tuple[int, int],
-    cell_goal: tuple[int, int]
-) -> None:
+from .walls import break_wall
 
 
 def break_candidate(

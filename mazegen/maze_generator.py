@@ -2,9 +2,7 @@ import random
 
 from .pattern_ft import pattern_cells
 from .perfect_mazegen import make_perfect
-
-_CLOSED_CELL: int = 15
-_FT_PATTERN_CELL: int = 31
+from .walls import CLOSED_CELL, FT_PATTERN_CELL
 
 
 class MazeGenerator:
@@ -125,7 +123,7 @@ def _init_grid(width: int, height: int) -> list[list[int]]:
     Returns:
         The grid, indexed as grid[y][x].
     """
-    grid = [[_CLOSED_CELL] * width for _ in range(height)]
+    grid = [[CLOSED_CELL] * width for _ in range(height)]
     for x, y in pattern_cells(width, height):
-        grid[y][x] = _FT_PATTERN_CELL
+        grid[y][x] = FT_PATTERN_CELL
     return grid
