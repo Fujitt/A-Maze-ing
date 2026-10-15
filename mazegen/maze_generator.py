@@ -1,6 +1,7 @@
 import random
 
 from .pattern_ft import pattern_cells
+from .perfect_mazegen import make_perfect
 
 _CLOSED_CELL: int = 15
 _FT_PATTERN_CELL: int = 31
@@ -50,13 +51,14 @@ class MazeGenerator:
     def generate(self) -> list[list[int]]:
         """Return a new grid, indexed as grid[y][x].
 
-        Carving the paths is not written yet, so the grid is still the
-        closed start: every cell 15 and "42" as 31.
+        The paths are carved by make_perfect from the closed start.
 
         Returns:
             The new grid. Maze keeps it; the generator does not.
         """
-        return _init_grid(self._width, self._height)
+        grid = _init_grid(self._width, self._height)
+        make_perfect(grid, self._entry, self._rng)
+        return grid
 
 
 def _check_arg_values(
