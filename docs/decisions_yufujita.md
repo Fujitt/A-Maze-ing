@@ -298,8 +298,12 @@
 - 迷路として成り立つ値の確認は `_check_arg_values` にまとめる（D13）が、「不完全迷路にできる大きさか」だけはその例外になる。`_check_arg_values` は今までどおり `perfect` を確かめない。
 - `MazeGenerator.generate()` は、`perfect` が `False` のとき `make_perfect` のあとに `make_imperfect` を呼ぶ。
 - 壁を開けたあとの確認に引っかかったときは、seed を変えてもらうメッセージにする。`Maze` は解けた grid だけを受け取る（D12）ので、再生成で失敗しても前の迷路はそのまま残る。
-- `Maze.generate()` は、`self._generator.generate()` が投げる `ValueError` も `MazeError` に変える必要がある（2026-10-16 時点ではまだ変えていない）。
+- `Maze.generate()` は、`self._generator.generate()` が投げる `ValueError` も `MazeError` に変える。`Maze.__init__` は `generate()` を呼ぶだけで、例外を包み直さない。
 - USAGE.md の説明も、作り直さない形に直す。
+
+**変更**
+
+- 2026-10-17：`Maze.generate()` で `ValueError` を `MazeError` に変えるようにしたので、影響の4つ目から「まだ変えていない」を消し、`__init__` が包み直さないことを足した。決定は変えていない。
 
 **関連**：D8、D12、D13
 
