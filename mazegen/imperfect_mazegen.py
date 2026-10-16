@@ -27,13 +27,25 @@ def make_imperfect(grid: list[list[int]], rng: random.Random) -> None:
     opened until the maze has MIN_LOOPS loops. A wall that would make
     a fully open OPEN_AREA_SIZE x OPEN_AREA_SIZE square stays closed,
     so the result can still have too few loops or too many dead ends:
-    check it with count_loops_and_dead_ends. grid is changed in place.
+    then ValueError is raised. grid is changed in place, even when the
+    result is rejected.
 
     Args:
         grid: Perfect maze from make_perfect, indexed as grid[y][x].
         rng: Random generator of MazeGenerator, so the same seed gives
             the same maze.
+
+    Raises:
+        ValueError: If no maze of this size can have MIN_LOOPS loops
+            (checked before any wall is opened), or the result has
+            fewer than MIN_LOOPS loops or more than MAX_DEAD_ENDS dead
+            ends.
     """
+    if loop_capacity(grid) < MIN_LOOPS:
+        raise ValueError(
+            f"a {len(grid[0])}x{len(grid)} maze cannot have {MIN_LOOPS} "
+            "loops; make it larger or perfect"
+        )
     cells = _path_cells(grid)
     rng.shuffle(cells)
     for cell in cells:
@@ -45,6 +57,12 @@ def make_imperfect(grid: list[list[int]], rng: random.Random) -> None:
             break
         if _break_random_wall(grid, cell, rng):
             loops += 1
+    loops, dead_ends = count_loops_and_dead_ends(grid)
+    if loops < MIN_LOOPS or dead_ends > MAX_DEAD_ENDS:
+        raise ValueError(
+            f"need at least {MIN_LOOPS} loops and at most {MAX_DEAD_ENDS} "
+            f"dead ends, got {loops} and {dead_ends}; try another seed"
+        )
 
 
 def count_loops_and_dead_ends(grid: list[list[int]]) -> tuple[int, int]:
