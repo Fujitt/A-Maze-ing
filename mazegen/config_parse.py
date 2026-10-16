@@ -35,7 +35,8 @@ class Config:
         exit_pos: Exit cell as (x, y). Not named ``exit`` to avoid
             shadowing the builtin.
         output_file: Path of the output file.
-        perfect: Whether the maze must be perfect.
+        perfect: Whether the maze must be perfect, or False if
+            PERFECT is not set.
         seed: Random seed, or None if SEED is not set.
     """
 
@@ -45,9 +46,8 @@ class Config:
         "ENTRY",
         "EXIT",
         "OUTPUT_FILE",
-        "PERFECT",
     )
-    OPTIONAL_KEYS: ClassVar[tuple[str, ...]] = ("SEED",)
+    OPTIONAL_KEYS: ClassVar[tuple[str, ...]] = ("SEED", "PERFECT",)
     ALLOWED_KEYS: ClassVar[tuple[str, ...]] = REQUIRED_KEYS + OPTIONAL_KEYS
 
     width: int
@@ -55,7 +55,7 @@ class Config:
     entry: tuple[int, int]
     exit_pos: tuple[int, int]
     output_file: str
-    perfect: bool
+    perfect: bool = False
     seed: int | None = None
 
     @classmethod
@@ -79,13 +79,16 @@ class Config:
         if missing:
             raise ConfigError(f"missing required keys: {', '.join(missing)}")
         seed = raw.get("SEED")
+        perfect = raw.get("PERFECT")
         return cls(
             width=_parse_int("WIDTH", raw["WIDTH"]),
             height=_parse_int("HEIGHT", raw["HEIGHT"]),
             entry=_parse_coord("ENTRY", raw["ENTRY"]),
             exit_pos=_parse_coord("EXIT", raw["EXIT"]),
             output_file=raw["OUTPUT_FILE"],
-            perfect=_parse_bool("PERFECT", raw["PERFECT"]),
+            perfect=(
+                False if perfect is None else _parse_bool("PERFECT", perfect)
+            ),
             seed=None if seed is None else _parse_int("SEED", seed),
         )
 

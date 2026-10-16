@@ -76,7 +76,7 @@ maze.output_file  # 設定ファイルのOUTPUT_FILE。書き出しは呼出元�
 | `WIDTH`・`HEIGHT` | 必須 | 整数 |
 | `ENTRY`・`EXIT` | 必須 | `x,y`（例：`0,1`） |
 | `OUTPUT_FILE` | 必須 | 出力ファイルのパス（`maze.output_file` で読める） |
-| `PERFECT` | 必須 | `True` または `False`（大文字小文字を区別しない） |
+| `PERFECT` | 省略可 | `True` または `False`（大文字小文字を区別しない）。省略すると `False` |
 | `SEED` | 省略可 | 整数。省略すると `None` |
 
 知らないキー、足りないキー、同じキーの重複、値の型が合わないものは `ConfigError` です。
