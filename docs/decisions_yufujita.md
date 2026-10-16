@@ -129,6 +129,7 @@
 - `__init__` の引数で「パスか値か」を分けると、`width` などの型注釈が `int | str` のようになり、パスと `width` を両方渡すような組み合わせを弾く処理もいる。クラスメソッドなら `__init__` はそのままで、どちらの作り方でも同じ `__init__` の確認を通る。
 - `ConfigError` を `MazeError` のサブクラスにすると、パッケージの呼び出し元は `MazeError` だけ捕まえれば済む。config のエラーを分けたいときは、先に `ConfigError` を捕まえればよい。
 - `MazeError` を `maze.py` に置いたまま `config_parse.py` から import すると、`maze.py` と `config_parse.py` が互いを import し合う循環 import になる。そのため例外だけ別ファイルにする。
+- `OUTPUT_FILE` は迷路を作るのに使わないので、`__init__` の引数にはしない。引数にすると迷路を作る値の中に関係のない値が混ざり、値を直接渡して作るときは `None` 以外を渡す理由もない。`from_config` が `__init__` で作ったあとに `_output_file` に入れる。
 
 **影響**
 
@@ -136,6 +137,10 @@
 - `config_parse.py` は標準ライブラリだけで書いているので、パッケージに入れても実行時依存は増えない。D1 の「パッケージ内では Pydantic を使わない」は守れている。config のパースに Pydantic を使うなら、パッケージの外に戻すことになる。
 - `a_maze_ing.py` の `main` は `Maze.from_config` を使う。`ConfigError` は `MazeError` のサブクラスなので、`except` は `ConfigError` を先に書く。
 - 公開名は `Maze`・`MazeError`・`ConfigError` の3つになる（`__init__.py`）。
+
+**変更**
+
+- 2026-10-17：`OUTPUT_FILE` を `__init__` の引数にしない理由を足した。決定は変えていない。
 
 **関連**：D1、D4、D6、D7、D9
 
