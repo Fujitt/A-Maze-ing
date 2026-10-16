@@ -1,8 +1,8 @@
 """Open more walls of a perfect maze to make it imperfect.
 
-These are the parts of the old MazeGenerator in generator.py that only
-an imperfect maze needs, rewritten as functions on the grid. The parts
-make_perfect also uses (break_wall, is_path_cell) are in walls.py.
+MazeGenerator calls make_imperfect after make_perfect when the maze
+must not be perfect. The parts make_perfect also uses (break_wall,
+is_path_cell) are in walls.py.
 """
 
 import random
