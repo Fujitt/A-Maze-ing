@@ -8,12 +8,14 @@ Pipeline (nothing is caught inside it; the caller of Maze.from_config
 catches ConfigError):
     try_open_config:         path      -> list[str]       (I/O errors)
     parse_format_file:       list[str] -> dict[str, str]  (KEY=VALUE format)
-    Config.check_value_file: dict      -> Config          (keys, types)
+    Config.check_value_file: dict      -> Config          (keys, types,
+                                                           OUTPUT_FILE)
 
 Whether the values make a valid maze (positive size, ENTRY/EXIT inside
 the grid, ENTRY != EXIT) is checked by MazeGenerator, not here.
 """
 
+import os
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -59,18 +61,23 @@ class Config:
     seed: int | None = None
 
     @classmethod
-    def check_value_file(cls, raw: dict[str, str]) -> "Config":
+    def check_value_file(
+        cls, raw: dict[str, str], config_path: str
+    ) -> "Config":
         """Check the set of keys and convert the raw values.
 
         Args:
             raw: Mapping returned by parse_format_file.
+            config_path: Path of the configuration file, used to check
+                that OUTPUT_FILE does not point to it.
 
         Returns:
             The parsed configuration.
 
         Raises:
-            ConfigError: If a key is unknown or missing, or a value
-                cannot be converted to its type.
+            ConfigError: If a key is unknown or missing, a value
+                cannot be converted to its type, or OUTPUT_FILE is not
+                a .txt file or is the configuration file itself.
         """
         unknown = [key for key in raw if key not in cls.ALLOWED_KEYS]
         if unknown:
@@ -78,6 +85,11 @@ class Config:
         missing = [key for key in cls.REQUIRED_KEYS if key not in raw]
         if missing:
             raise ConfigError(f"missing required keys: {', '.join(missing)}")
+        out = raw["OUTPUT_FILE"]
+        if os.path.splitext(out)[1] != ".txt":
+            raise ConfigError("OUTPUT_FILE must have a .txt extension")
+        if os.path.exists(out) and os.path.samefile(out, config_path):
+            raise ConfigError("OUTPUT_FILE must not be the config file itself")
         seed = raw.get("SEED")
         perfect = raw.get("PERFECT")
         return cls(
@@ -85,7 +97,7 @@ class Config:
             height=_parse_int("HEIGHT", raw["HEIGHT"]),
             entry=_parse_coord("ENTRY", raw["ENTRY"]),
             exit_pos=_parse_coord("EXIT", raw["EXIT"]),
-            output_file=raw["OUTPUT_FILE"],
+            output_file=out,
             perfect=(
                 False if perfect is None else _parse_bool("PERFECT", perfect)
             ),
@@ -107,7 +119,7 @@ def validate_config(path: str) -> Config:
     """
     lines = try_open_config(path)
     raw = parse_format_file(lines)
-    config = Config.check_value_file(raw)
+    config = Config.check_value_file(raw, path)
     return config
 
 

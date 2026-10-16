@@ -38,7 +38,7 @@
 - `validate_config` の中で、次の3つを順に呼ぶ。
   - `try_open_config`：ファイルが読めるかを確認する
   - `parse_format_file`：ファイルの中身が要件に沿った形式かを確認する
-  - `check_value_file`：value の型を確認する
+  - `check_value_file`：value の型と、`OUTPUT_FILE` の出力先を確認する（D16）
 - どの段階も、問題があれば `ConfigError` を投げる。
 - `validate_config` では `ConfigError` を捕まえず、大元の呼び出し元（`a_maze_ing.py` の `main`）でキャッチする。
 
@@ -48,7 +48,7 @@
 | --- | --- | --- |
 | `try_open_config` | ファイル自体を開いて扱えるか | 開けない、中身がバイナリで扱えない |
 | `parse_format_file` | ファイルの中身の形式。1行ずつ確認し、形式が OK なら key と value の組を並びに追加していく | 要件の形式に沿っていない行がある（コメント行はスキップし、エラーにしない）、必須キーがそろっていない |
-| `check_value_file` | `parse_format_file` が返した組の value の型 | 数字がほしいのに文字が来た |
+| `check_value_file` | `parse_format_file` が返した組の value の型。`OUTPUT_FILE` の拡張子と、config ファイル自身を指していないか（D16） | 数字がほしいのに文字が来た、`OUTPUT_FILE` が config ファイルと同じ |
 | 迷路生成クラス（D8） | 迷路として成り立つ値か | `EXIT` が負の値、`ENTRY` と `EXIT` が同じ |
 
 **理由**
@@ -59,7 +59,11 @@
 
 - 各段階の中で起きた `ConfigError` 以外の例外（`int()` の `ValueError` など）は、`ConfigError` に変換してから外に出す。そうしないと `main` で捕まえきれない。
 
-**関連**：D6、D8
+**変更**
+
+- 2026-10-17：`OUTPUT_FILE` の確認を `check_value_file` に足したのに合わせて（D16）、`check_value_file` の説明と表の行を書き換えた。3段階に分ける決定は変えていない。
+
+**関連**：D6、D8、D16
 
 ### D8. config 側で確認するのは value の型まで。迷路として不当な値は迷路生成クラスで確認する
 
@@ -134,6 +138,35 @@
 - 公開名は `Maze`・`MazeError`・`ConfigError` の3つになる（`__init__.py`）。
 
 **関連**：D1、D4、D6、D7、D9
+
+### D16. `OUTPUT_FILE` が `.txt` か、config ファイル自身でないかは `check_value_file` で確かめる
+
+**状態**：決定（2026-10-17）
+
+**決定**
+
+- `check_value_file` は config ファイルのパスも引数で受け取り（`check_value_file(raw, config_path)`）、`OUTPUT_FILE` について次の2つを確かめる。満たさなければ `ConfigError` を投げる。
+  - 拡張子が `.txt` であること（`os.path.splitext` で見る）。
+  - `OUTPUT_FILE` がすでにあるとき、config ファイルと同じファイルでないこと（`os.path.samefile` で比べる）。
+- `validate_config` は、受け取った `path` をそのまま `check_value_file` に渡す。
+- 確かめるのは必須キーの確認のあと。ここまで来れば `raw["OUTPUT_FILE"]` は必ずある。
+
+**理由**
+
+- 出力先が config ファイルだと、迷路を書き出したときに config が消える。
+- `.txt` に限ると、`a_maze_ing.py` のようなソースファイルを指定して上書きしてしまうのも防げる。
+- パスの文字列を比べるだけでは、`./config.txt`、シンボリックリンク、ハードリンクのように、別名で同じファイルを指すものを見逃す。`samefile` は実体（デバイスと inode）で比べるので、これらもまとめて弾ける。`realpath` を比べる確認は別に要らない。
+- config ファイルは読めた時点で存在するので、`OUTPUT_FILE` がまだないなら config と同じファイルではありえない。そのときは `samefile` を呼ばない（呼ぶと `FileNotFoundError` になる）。
+- `OUTPUT_FILE` は `Maze` では使わない（D14）ので、迷路生成クラスでは確かめられない。D8 で迷路生成クラスに任せたのは「迷路として成り立つ値か」なので、出力先の確認を config 側に置いても D8 とぶつからない。
+- config のパスを知っているのは `validate_config` なので、そこから `check_value_file` に渡すのが一番近い。
+
+**影響**
+
+- `check_value_file` は value の型のほかに、`OUTPUT_FILE` も見るようになる。D7 の説明と表を書き換えた。
+- `OUTPUT_FILE` と config のパスは、どちらもカレントディレクトリから解釈する（config ファイルのあるディレクトリからではない）。
+- 出力先に書き込めるか（権限、親ディレクトリがあるか）はここでは確かめない（未決事項）。
+
+**関連**：D7、D8、D14
 
 ## 迷路生成クラス
 
@@ -275,3 +308,4 @@
 ### config
 
 - `ConfigError` をエラーの種類ごとのサブクラスに分けるか（呼び出し元では親の `ConfigError` を捕まえるので、D7 とは両立する）。
+- `OUTPUT_FILE` に書き込めるか（権限、親ディレクトリがあるか）を、書き出す前に `check_value_file` で確かめるか。確かめても、書き出すときの `OSError` は呼び出し元で捕まえる必要がある（D16）。
