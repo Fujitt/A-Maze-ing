@@ -1,36 +1,26 @@
-"""A-Maze-ing entry point: python3 a_maze_ing.py <config_file>."""
+"""Run the maze application using its configuration file."""
 
 import sys
 
 from mazegen import ConfigError, Maze, MazeError
+from maze_view import run_viewer, write_output
 
 
 def main() -> int:
-    """Read the config, create the maze and run the program.
-
-    Errors are caught only here: ConfigError from reading the config
-    and MazeError from Maze.
-
-    Returns:
-        The exit status: 0 on success, 1 on error.
-    """
+    """Create, save and interactively display a maze, handling user errors."""
     if len(sys.argv) != 2:
-        print("usage: python3 a_maze_ing.py <config_file>", file=sys.stderr)
+        print("Usage: python3 a_maze_ing.py config.txt", file=sys.stderr)
         return 1
     try:
         maze = Maze.from_config(sys.argv[1])
-    # ConfigErrorはMazeErrorのサブクラスなので、先に捕まえる。
-    except ConfigError as e:
-        print(f"ConfigError: {e}", file=sys.stderr)
+        write_output(maze, maze.solve())
+        return run_viewer(maze)
+    except (ConfigError, MazeError, ValueError, OSError) as exc:
+        print(f"MazeError: {exc}", file=sys.stderr)
         return 1
-    except MazeError as e:
-        print(f"MazeError: {e}", file=sys.stderr)
-        return 1
-
-    """Test to Check if Initialization Was Successful"""
-    print(maze.grid)
-
-    return 0
+    except (KeyboardInterrupt, EOFError):
+        print("\nGoodbye.")
+        return 0
 
 
 if __name__ == "__main__":
