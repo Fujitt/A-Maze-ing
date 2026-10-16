@@ -240,6 +240,36 @@
 
 **関連**：D8、D9、D11
 
+### D15. 不完全迷路の条件は `make_imperfect` の中で確かめ、満たせなければ作り直さずに `ValueError` を投げる
+
+**状態**：決定（2026-10-16）
+
+**決定**
+
+- 不完全迷路（`PERFECT=False`）の条件は、`_check_arg_values` ではなく imperfect_mazegen.py の `make_imperfect` の中で確かめる。
+  - 壁を開ける前に、`loop_capacity` が `MIN_LOOPS` より少なければ `ValueError` を投げる。引っかかるのは1列・1行と2×2だけ。
+  - 壁を開けたあとに、ループが `MIN_LOOPS` より少ないか、行き止まりが `MAX_DEAD_ENDS` より多ければ `ValueError` を投げる。
+- 条件を満たせなくても、迷路を作り直さない。旧 generator.py の「最大64回作り直す」はやめる。
+- 投げる例外は `MazeError` ではなく `ValueError` にする。`MazeError` に変えるのは `Maze`。
+
+**理由**
+
+- どちらの確認も不完全迷路のときにしか要らない。使う `MIN_LOOPS`・`loop_capacity`・`count_loops_and_dead_ends` も imperfect_mazegen.py にあるので、`MazeGenerator` はこれらを知らなくて済む。
+- `Maze.__init__` は最後に `generate()` を呼ぶ（D12）ので、`make_imperfect` の中で確かめても、大きさのエラーは `Maze(...)` を作った時点で出る。`_check_arg_values` で確かめるのとタイミングは変わらない。
+- `make_imperfect` は入口を知らず、`make_perfect` も呼ばない。中で作り直すとしても、同じ完全迷路に壁を開け直すことしかできない。
+- 30×30 までの大きさを、入口をランダムにして 12,600 回試したところ、壁を開けたあとの確認に引っかかったのは0回だった。作り直しのコードを書いても通る場面がなく、確かめられない。
+- 中の部品（maze_generator・solver・maze_validate）は Python の例外を投げ、`MazeError` に変えるのは `Maze` だけ、という今の分け方（D12・D13）にそろえる。imperfect_mazegen.py は errors.py を import しなくて済む。
+
+**影響**
+
+- 迷路として成り立つ値の確認は `_check_arg_values` にまとめる（D13）が、「不完全迷路にできる大きさか」だけはその例外になる。`_check_arg_values` は今までどおり `perfect` を確かめない。
+- `MazeGenerator.generate()` は、`perfect` が `False` のとき `make_perfect` のあとに `make_imperfect` を呼ぶ。
+- 壁を開けたあとの確認に引っかかったときは、seed を変えてもらうメッセージにする。`Maze` は解けた grid だけを受け取る（D12）ので、再生成で失敗しても前の迷路はそのまま残る。
+- `Maze.generate()` は、`self._generator.generate()` が投げる `ValueError` も `MazeError` に変える必要がある（2026-10-16 時点ではまだ変えていない）。
+- USAGE.md の説明も、作り直さない形に直す。
+
+**関連**：D8、D12、D13
+
 ## 未決事項
 
 ### config
