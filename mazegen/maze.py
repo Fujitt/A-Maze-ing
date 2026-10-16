@@ -3,7 +3,7 @@ from .config_parse import validate_config
 from .errors import MazeError
 from .maze_generator import MazeGenerator
 from .maze_validate import check_arg_types
-from .pattern_ft import pattern_cells
+from .walls import FT_PATTERN_CELL
 
 
 class Maze:
@@ -73,7 +73,6 @@ class Maze:
         self._entry = entry
         self._exit = exit_
         self._perfect = perfect
-        self._has_ft_pattern = bool(pattern_cells(width, height))
         self._output_file: str | None = None
         self.generate()
 
@@ -188,5 +187,9 @@ class Maze:
 
     @property
     def has_ft_pattern(self) -> bool:
-        """Return False if the maze is too small to hold "42"."""
-        return self._has_ft_pattern
+        """Return False if the maze is too small to hold "42".
+
+        The grid itself is checked: the "42" cells stay FT_PATTERN_CELL,
+        since carving never opens their walls.
+        """
+        return any(FT_PATTERN_CELL in row for row in self._grid)
