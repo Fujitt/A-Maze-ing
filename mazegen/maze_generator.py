@@ -1,5 +1,6 @@
 import random
 
+from .imperfect_mazegen import make_imperfect
 from .pattern_ft import pattern_cells
 from .perfect_mazegen import make_perfect
 from .walls import CLOSED_CELL, FT_PATTERN_CELL
@@ -50,12 +51,21 @@ class MazeGenerator:
         """Return a new grid, indexed as grid[y][x].
 
         The paths are carved by make_perfect from the closed start.
+        If the maze must not be perfect, make_imperfect then opens more
+        walls.
 
         Returns:
             The new grid. Maze keeps it; the generator does not.
+
+        Raises:
+            ValueError: If the maze must not be perfect and
+                make_imperfect cannot make it: the size cannot have
+                enough loops, or the result breaks the rules.
         """
         grid = _init_grid(self._width, self._height)
         make_perfect(grid, self._entry, self._rng)
+        if not self._perfect:
+            make_imperfect(grid, self._rng)
         return grid
 
 
@@ -70,8 +80,9 @@ def _check_arg_values(
 
     The values are compared and unpacked, so the types must be right
     first: Maze runs check_arg_types before it creates MazeGenerator.
-    perfect and seed are not checked here: once their types are right,
-    every value is usable (random.Random accepts any int).
+    perfect and seed are not checked here: random.Random accepts any
+    int, and whether the size can hold an imperfect maze is checked by
+    make_imperfect when the maze is generated.
 
     Args:
         width: Maze width in cells.
