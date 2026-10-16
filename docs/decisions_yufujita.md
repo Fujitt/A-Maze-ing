@@ -21,9 +21,13 @@
 
 **影響**
 
-- `Config` は config を読み込む側（パッケージの外）で定義し、`mazegen` は `Config` を知らない（D4 のとおり、config の形式の確認はパッケージ外でやるため）。
+- `Config` は `mazegen/config_parse.py` で定義する。`Maze.from_config` が `Config` のメンバを1つずつ `Maze.__init__` に渡す（D14）。
 
-**関連**：D4、D7
+**変更**
+
+- 2026-10-15：config のパースを `mazegen` に移したのに合わせて（D14）、影響の「`Config` はパッケージの外で定義し、`mazegen` は `Config` を知らない」を書き換えた。決定は変えていない。
+
+**関連**：D4、D7、D14
 
 ### D7. config の確認は `validate_config` の中で3段階に分け、`ConfigError` は大元の呼び出し元でだけ捕まえる
 
@@ -78,7 +82,7 @@
 
 ### D11. 型の確認は config 側と迷路生成クラスで別々に書き、関数を共通にしない
 
-**状態**：決定（2026-10-12）
+**状態**：決定（2026-10-12）、更新（2026-10-14）
 
 **決定**
 
@@ -89,7 +93,7 @@
 
 - 名前は似ているが、やっていることが違う。config 側は文字列を型に変換し、迷路側はすでに Python の値になった引数の型を検査する。
 - config 側で変換できた値は型が決まっているので、そのあとに迷路側の検査を呼んでも必ず通る。
-- config の値も `MazeGenerator` に渡した時点で `validate_maze_args` を通るので、迷路側の型チェックはすでに効いている。
+- config の値も `Maze` に渡した時点で `check_arg_types` を通るので、迷路側の型チェックはすでに効いている。
 - 迷路側の関数は `_` 始まりの非公開関数で、config 側から使うには公開範囲を広げることになる（D9 に反する）。
 - 迷路側は `TypeError` を投げるので、config 側で使うと `ConfigError` に包み直す処理がいる（D7）。
 
@@ -97,7 +101,39 @@
 
 - int や座標の確認が両方のファイルに出てくるが、重複ではない。
 
+**変更**
+
+- 2026-10-14：`Maze` クラスを入れたのに合わせて、理由の3つ目を `MazeGenerator`・`validate_maze_args` から `Maze`・`check_arg_types` に書き換えた。決定は変えていない。
+
 **関連**：D7、D8、D9
+
+### D14. config のパースを `mazegen` に入れ、`Maze.from_config(path)` でも迷路を作れるようにする
+
+**状態**：決定（2026-10-15）
+
+**決定**
+
+- `Maze` は、これまでどおり値を1つずつ渡して作るほかに、`Maze.from_config(path)` で config ファイルのパスから作ることもできる。どちらを使うかは呼び出し元が選ぶ。
+- `config_parse.py` を `mazegen/config_parse.py` に移す。`from_config` は中で `validate_config` を呼び、`Config` のメンバを1つずつ `Maze.__init__` に渡す。
+- 作り方の切り替えは `__init__` の引数ではなく、別のクラスメソッドにする。
+- `ConfigError` は `MazeError` のサブクラスにして公開する。2つの例外は新しい `mazegen/errors.py` に置く。
+- `OUTPUT_FILE` は `Maze` では使わないが、呼び出し元がファイルに書き出せるように `maze.output_file` で読めるようにする。値を直接渡して作ったときは `None`。
+
+**理由**
+
+- `config_parse.py` がパッケージの外のままだと、`mazegen/maze.py` から import できるのはリポジトリ直下で動かしたときだけ。wheel を別の環境に入れると `config_parse` が入らず、`import mazegen` が `ModuleNotFoundError` になる。
+- `__init__` の引数で「パスか値か」を分けると、`width` などの型注釈が `int | str` のようになり、パスと `width` を両方渡すような組み合わせを弾く処理もいる。クラスメソッドなら `__init__` はそのままで、どちらの作り方でも同じ `__init__` の確認を通る。
+- `ConfigError` を `MazeError` のサブクラスにすると、パッケージの呼び出し元は `MazeError` だけ捕まえれば済む。config のエラーを分けたいときは、先に `ConfigError` を捕まえればよい。
+- `MazeError` を `maze.py` に置いたまま `config_parse.py` から import すると、`maze.py` と `config_parse.py` が互いを import し合う循環 import になる。そのため例外だけ別ファイルにする。
+
+**影響**
+
+- design.md の「構成の概要」・D1・D4 は「設定ファイルのパースはパッケージの外」のままなので、別ブランチ・PR で書き換える（共有ファイルなので ynishiuc のレビューが要る）。
+- `config_parse.py` は標準ライブラリだけで書いているので、パッケージに入れても実行時依存は増えない。D1 の「パッケージ内では Pydantic を使わない」は守れている。config のパースに Pydantic を使うなら、パッケージの外に戻すことになる。
+- `a_maze_ing.py` の `main` は `Maze.from_config` を使う。`ConfigError` は `MazeError` のサブクラスなので、`except` は `ConfigError` を先に書く。
+- 公開名は `Maze`・`MazeError`・`ConfigError` の3つになる（`__init__.py`）。
+
+**関連**：D1、D4、D6、D7、D9
 
 ## 迷路生成クラス
 
@@ -123,7 +159,7 @@
 
 ### D10. 迷路を解く処理は迷路生成クラスに入れず、パッケージ内の `solve` 関数として呼び出す
 
-**状態**：決定（2026-10-09）
+**状態**：廃止（→ D12）
 
 **決定**
 
@@ -141,6 +177,68 @@
 - パッケージの使い方のドキュメントには、`solve` の呼び方も書く（D2）。
 
 **関連**：D2、D3、D9
+
+### D12. 解は `Maze.solve()` で返す。`Maze` が中で `solve` 関数を呼び、迷路生成クラスは解かない
+
+**状態**：決定（2026-10-14）、更新（2026-10-15）
+
+**決定**
+
+- 利用側は、`Maze` のインスタンスの `solve()` を呼んで解を受け取る。`solve` 関数はパッケージの外に公開しない。
+- 解は `Maze.generate()` の中で求める。新しい迷路データ（`entry`・`exit`・`grid`）を `solver.solve` に渡し、返ってきた解を `grid` と一緒にメンバに持つ。
+- `grid` と解は、新しい `grid` が解けてからまとめて置き換える。
+- `Maze.solve()` は持っている解を返すだけで、`solver.solve` は呼ばない。
+- 迷路生成クラス（`MazeGenerator`）には、引き続き解くメソッドを入れない。
+- `solver.solve` が投げる `ValueError` は、`Maze.generate()` で `MazeError` に変換してから外に出す。
+
+**理由**
+
+- 利用側は迷路データを自分で組み立てずに、`Maze` が持っている迷路をそのまま解ける。`grid` はコピーしか返さないので、利用側が書き換えた迷路を解く場面もない。
+- 迷路が変わるのは `generate()` のときだけなので、解もそのときに1回求めれば足りる。`solve()` を何度呼んでも、同じ迷路を解き直さない。
+- 解けない迷路は、インスタンスを作るときや再生成のときにエラーになる。`solve()` は例外を投げないので、利用側は `solve()` を呼ぶ前に解けない迷路に気づける。
+- 新しい `grid` が解けなかったときは、前の迷路と解がそのまま残る。`grid` と解が食い違う状態にならない。
+- 解く処理は `solver.py` の関数のまま残るので、D2 の「解く用のファイルには関数だけを置く」は変わらない。
+- 迷路生成クラスの責務は生成だけ、という D10 の理由もそのまま保てる。
+- 利用側が捕まえる例外を `MazeError` の1つにそろえられる。
+
+**影響**
+
+- 再生成の流れ：表示側が `Maze.generate()` を呼ぶ → `Maze.grid` と `Maze.solve()` → 表示。D3 の「迷路データを解く用の関数に渡す」部分は `Maze.generate()` の中に入る。
+- `Maze.__init__` は最後に `generate()` を呼ぶので、インスタンスを作った時点で解が入っている。解けない迷路なら `Maze(...)`・`Maze.from_config` が `MazeError` を投げる。
+- `solve` 関数はパッケージの公開名に入れない。公開名は D14 のとおり `Maze`・`MazeError`・`ConfigError` の3つ（`__init__.py`）。
+- パッケージの使い方のドキュメントには、`solve` 関数ではなく `Maze.solve()` の呼び方を書く（D2）。
+
+**変更**
+
+- 2026-10-15：解を求めるタイミングを、`Maze.solve()` を呼んだときから `Maze.generate()` の中に移した。決定の2つ目〜4つ目と6つ目（`ValueError` を変換する場所）を書き換え、理由の2つ目〜4つ目と影響の2つ目を足した。解を `Maze.solve()` で返すこと、`MazeGenerator` が解かないことは変えていない。
+- 2026-10-15：D14 で `ConfigError` を公開したのに合わせて、影響の「公開名は `Maze` と `MazeError` だけになる」を書き換えた。決定は変えていない。
+
+**関連**：D2、D3、D9、D10、D14
+
+### D13. 値の確認は maze_generator.py の非公開関数にし、maze_validate.py には型の確認だけを残す
+
+**状態**：決定（2026-10-14）
+
+**決定**
+
+- 迷路として成り立つ値かの確認は、maze_generator.py のファイル直下に `_check_arg_values` として置き、`MazeGenerator.__init__` から呼ぶ。補助関数の `_check_in_maze` も一緒に移す。
+- `_check_arg_values` は `MazeGenerator` のメソッドにはしない。
+- 型の確認（`check_arg_types` とその補助関数）は maze_validate.py に残し、`Maze.__init__` から呼ぶ。
+
+**理由**
+
+- 2つの関数は補助関数を1つも共有していない。呼び出し元（`Maze` と `MazeGenerator`）も、投げる例外（`TypeError` と `ValueError`）も別。同じファイルに置く理由は「どちらも引数の確認」という分類だけだった。
+- 値の確認で見ること（迷路の範囲内か、`ENTRY` と `EXIT` が同じでないか、"42" に重なっていないか）は迷路のルールで、生成側が持つべき知識。"42" の位置を返す `pattern_cells` も、maze_generator.py ですでに使っている。
+- maze_generator.py の中でしか使わないので、`_` 始まりにして公開範囲を狭められる（D9）。
+- メソッドにしても `self` を使わない。ファイル直下の非公開関数 `_init_grid` と同じ書き方にそろえる。
+- 型の確認は補助関数が4つあり、maze.py に入れると公開クラスのファイルが読みにくくなるので、別ファイルのままにする。
+
+**影響**
+
+- 「型を確認してから値を確認する」順番は、`Maze.__init__` が `check_arg_types` を呼んでから `MazeGenerator` を作ることで守る。値の確認は値を比べたり分解したりするので、型が正しくないと正しく動かない。順番の説明は maze_validate.py の冒頭と、`Maze.__init__`・`MazeGenerator`・`_check_arg_values` の docstring に書く。
+- maze_validate.py は型の確認だけのファイルになり、`pattern_ft` を import しなくなる。
+
+**関連**：D8、D9、D11
 
 ## 未決事項
 

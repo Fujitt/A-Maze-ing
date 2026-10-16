@@ -1,9 +1,11 @@
 """Read and validate the A-Maze-ing configuration file.
 
-This module lives outside the mazegen package, so the reusable
-generator does not need to know anything about the config format.
+Only Maze.from_config uses this module: it reads the file with
+validate_config, then passes each value to Maze. Callers outside
+mazegen do not use it directly.
 
-Pipeline (nothing is caught inside it; the caller catches ConfigError):
+Pipeline (nothing is caught inside it; the caller of Maze.from_config
+catches ConfigError):
     try_open_config:         path      -> list[str]       (I/O errors)
     parse_format_file:       list[str] -> dict[str, str]  (KEY=VALUE format)
     Config.check_value_file: dict      -> Config          (keys, types)
@@ -15,9 +17,7 @@ the grid, ENTRY != EXIT) is checked by MazeGenerator, not here.
 from dataclasses import dataclass
 from typing import ClassVar
 
-
-class ConfigError(Exception):
-    """Raised when the configuration file cannot be used."""
+from .errors import ConfigError
 
 
 @dataclass(frozen=True)

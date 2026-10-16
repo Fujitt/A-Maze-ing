@@ -2,14 +2,14 @@
 
 import sys
 
-from config_parse import ConfigError, validate_config
+from mazegen import ConfigError, Maze, MazeError
 
 
 def main() -> int:
-    """Read the config, create the generator and run the program.
+    """Read the config, create the maze and run the program.
 
-    Errors are caught only here: ConfigError from the config parser
-    and ValueError from MazeGenerator's parameter checks.
+    Errors are caught only here: ConfigError from reading the config
+    and MazeError from Maze.
 
     Returns:
         The exit status: 0 on success, 1 on error.
@@ -18,10 +18,18 @@ def main() -> int:
         print("usage: python3 a_maze_ing.py <config_file>", file=sys.stderr)
         return 1
     try:
-        config = validate_config(sys.argv[1])
+        maze = Maze.from_config(sys.argv[1])
+    # ConfigErrorはMazeErrorのサブクラスなので、先に捕まえる。
     except ConfigError as e:
         print(f"ConfigError: {e}", file=sys.stderr)
         return 1
+    except MazeError as e:
+        print(f"MazeError: {e}", file=sys.stderr)
+        return 1
+
+    """Test to Check if Initialization Was Successful"""
+    print(maze.grid)
+
     return 0
 
 
