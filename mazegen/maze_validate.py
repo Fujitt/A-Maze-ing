@@ -1,7 +1,8 @@
 """Check the types of the arguments given to Maze.
 
 Maze can be used without the config file, so it cannot trust its
-arguments. Like validate_config, the checks run in two steps:
+arguments. Like validate_config in a_maze_ing.py, the checks run in
+two steps:
 
     check_arg_types:   Maze.__init__           (Python types, TypeError)
     _check_arg_values: MazeGenerator.__init__  (valid maze, ValueError)
