@@ -1,8 +1,8 @@
 # mazegen
 
 Python 3.10+、実行時の外部依存なし。迷路生成と解法を公開するパッケージです。
-迷路は値を1つずつ渡して作るほか、設定ファイルのパスから作ることもできます。
-設定ファイルの読み込み以外のファイル入出力と、端末操作は含みません。
+迷路は値を1つずつ渡して作ります。
+設定ファイルの読み込みを含むファイル入出力と、端末操作は含みません。
 
 ```python
 from mazegen import Maze, MazeError
@@ -28,21 +28,6 @@ next_grid = maze.grid
 next_path = maze.solve()
 ```
 
-設定ファイルから作る場合は `Maze.from_config` を使います。
-
-```python
-from mazegen import ConfigError, Maze, MazeError
-
-try:
-    maze = Maze.from_config("config.txt")
-except ConfigError as e:  # MazeErrorのサブクラスなので先に捕まえる
-    raise SystemExit(f"ConfigError: {e}")
-except MazeError as e:
-    raise SystemExit(f"MazeError: {e}")
-
-maze.output_file  # 設定ファイルのOUTPUT_FILE。書き出しは呼出元で行う
-```
-
 ## API
 
 - `Maze(width, height, *, entry, exit_, perfect, seed=None)`：
@@ -50,8 +35,6 @@ maze.output_file  # 設定ファイルのOUTPUT_FILE。書き出しは呼出元�
   `entry`・`exit_`・`perfect`・`seed` はキーワードで渡し、`perfect` は省略できません。
   入口と出口は迷路内の異なるセルとし、42のセルには置けません。
   インスタンスを作った時点で最初の迷路を生成します。
-- `Maze.from_config(path) -> Maze`：設定ファイルを読み、その値を1つずつ `Maze(...)` に渡して作ります。
-  値の確認は `Maze(...)` と同じです。形式は「設定ファイル」を参照してください。
 - `generate() -> None`：新しい迷路を生成し、インスタンスが持つ迷路を置き換えます。
 - `solve() -> str`：今の迷路の最短経路をN/E/S/Wの文字列で返します。
   BFSで探索し、同距離の場合はN/E/S/W順で選びます。
@@ -60,47 +43,24 @@ maze.output_file  # 設定ファイルのOUTPUT_FILE。書き出しは呼出元�
   引数名は組み込みの `exit` と区別するため `exit_` ですが、プロパティ名は `exit` です。
 - `has_ft_pattern: bool`：迷路が小さく42を置けなかったときに `False` を返す、読み取り専用プロパティ。
   `Maze` は標準出力を直接操作しないので、必要なら呼出元で表示してください。
-- `output_file: str | None`：`from_config` で作ったときの `OUTPUT_FILE` を返す、読み取り専用プロパティ。
-  値を直接渡して作ったときは `None` です。`Maze` はパスを持つだけで、ファイルには書き出しません。
 - `MazeError`：このパッケージが呼出元へ投げる例外。
-- `ConfigError`：設定ファイルを読めない・形式が正しくないときに `from_config` が投げる例外。
-  `MazeError` のサブクラスなので、`MazeError` だけ捕まえても受け取れます。
-
-## 設定ファイル
-
-1行に1つ `KEY=VALUE` で書きます。空行と `#` で始まる行は読み飛ばします。
-キーは大文字小文字を区別せず、キーと値の前後の空白は無視します。
-
-| キー | 必須 | 値 |
-| --- | --- | --- |
-| `WIDTH`・`HEIGHT` | 必須 | 整数 |
-| `ENTRY`・`EXIT` | 必須 | `x,y`（例：`0,1`） |
-| `OUTPUT_FILE` | 必須 | 出力ファイルのパス（`maze.output_file` で読める） |
-| `PERFECT` | 省略可 | `True` または `False`（大文字小文字を区別しない）。省略すると `False` |
-| `SEED` | 省略可 | 整数。省略すると `None` |
-
-知らないキー、足りないキー、同じキーの重複、値の型が合わないものは `ConfigError` です。
-迷路として成り立たない値（範囲外の入口など）は、値を直接渡したときと同じく `MazeError` です。
 
 ## 公開範囲
 
 課題のChapter VIに従い、利用者は `Maze` をimportしてインスタンス化します。
-公開する名前は `Maze`・`MazeError`・`ConfigError` の3つだけです。
+公開する名前は `Maze`・`MazeError` の2つだけです。
 
 | 公開する操作・属性 | 型・役割 |
 | --- | --- |
 | `Maze(...)` | 寸法・入口・出口・モード・seedを渡して初期化し、最初の迷路を生成 |
-| `Maze.from_config(path)` | 設定ファイルの値で初期化し、最初の迷路を生成 |
 | `maze.generate()` | 新しい迷路を生成し、持っている迷路を置き換える。戻り値はない |
 | `maze.solve()` | 今の迷路の最短経路をN/E/S/Wの文字列で返す |
 | `maze.grid` | 迷路のコピーを返す、代入不可のプロパティ |
 | `maze.width` など | 作成時に渡した値を返す、代入不可のプロパティ |
 | `maze.has_ft_pattern` | 42を置けたかを返す、代入不可のプロパティ |
-| `maze.output_file` | 設定ファイルの `OUTPUT_FILE` を返す、代入不可のプロパティ |
 | `MazeError` | 引数・生成・解法の失敗を通知する例外 |
-| `ConfigError` | 設定ファイルの失敗を通知する、`MazeError` のサブクラス |
 
-迷路を作る `MazeGenerator`、経路を求める `solve` 関数、設定ファイルを読む `validate_config` は
+迷路を作る `MazeGenerator`、経路を求める `solve` 関数は
 `Maze` の中だけで使い、公開しません。
 `grid` はコピーを返すので、利用側が `Maze` の持つ迷路を書き換えることはできません。
 経路は常に `maze.solve()` で求めてください。
@@ -168,9 +128,8 @@ maze.output_file  # 設定ファイルのOUTPUT_FILE。書き出しは呼出元�
 
 ## エラー
 
-設定・生成・解法の不適合はMazeErrorで通知します。ライブラリの呼出元で
-捕捉してください。設定ファイルの失敗はそのサブクラスのConfigErrorです。
-分けて扱う場合は、ConfigErrorをMazeErrorより先に捕まえてください。
+引数・生成・解法の不適合はMazeErrorで通知します。ライブラリの呼出元で
+捕捉してください。
 `grid` のコピーを変更しても、`Maze` 内部の迷路には影響しません。
 
 ## ビルド・再利用
