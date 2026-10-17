@@ -250,6 +250,14 @@ def main() -> int:
     except MazeError as e:
         print(f"MazeError: {e}", file=sys.stderr)
         return 1
+    try:
+        write_output(maze, maze.solve(), config.output_file)
+        return run_viewer(maze, config.output_file)
+    except (ValueError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+    except (KeyboardInterrupt, EOFError):
+        print("\nGoodbye.")
+        return 0
 
     """Test to Check if Initialization Was Successful"""
     print(maze.grid)
