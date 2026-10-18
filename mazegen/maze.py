@@ -1,8 +1,7 @@
-from . import solver
+from . import solver, walls
 from .errors import MazeError
 from .maze_generator import MazeGenerator
 from .maze_validate import check_arg_types
-from .walls import FT_PATTERN_CELL
 
 
 class Maze:
@@ -15,7 +14,16 @@ class Maze:
 
     It is created from the values one by one. Reading a config file is
     left to the caller.
+
+    The wall bits and the "42" cell value are class constants, so the
+    caller can read grid without importing mazegen.walls.
     """
+
+    NORTH: int = walls.NORTH
+    EAST: int = walls.EAST
+    SOUTH: int = walls.SOUTH
+    WEST: int = walls.WEST
+    FT_PATTERN_CELL: int = walls.FT_PATTERN_CELL
 
     def __init__(
         self,
@@ -150,4 +158,4 @@ class Maze:
         The grid itself is checked: the "42" cells stay FT_PATTERN_CELL,
         since carving never opens their walls.
         """
-        return any(FT_PATTERN_CELL in row for row in self._grid)
+        return any(walls.FT_PATTERN_CELL in row for row in self._grid)

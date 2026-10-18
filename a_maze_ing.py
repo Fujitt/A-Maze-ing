@@ -25,12 +25,12 @@ import re
 import shutil
 from pathlib import Path
 
-from mazegen.walls import EAST, NORTH, SOUTH, WEST, FT_PATTERN_CELL
-
 COLORS: dict[str, str] = {"white": "37",
                           "cyan": "36", "yellow": "33", "magenta": "35"}
-STEPS = {"N": (0, -1, NORTH, SOUTH), "E": (1, 0, EAST, WEST),
-         "S": (0, 1, SOUTH, NORTH), "W": (-1, 0, WEST, EAST)}
+STEPS = {"N": (0, -1, Maze.NORTH, Maze.SOUTH),
+         "E": (1, 0, Maze.EAST, Maze.WEST),
+         "S": (0, 1, Maze.SOUTH, Maze.NORTH),
+         "W": (-1, 0, Maze.WEST, Maze.EAST)}
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -84,15 +84,15 @@ def render_maze(maze: Maze, show_path: bool = True,
                 for ix in (left, left + stride_x):
                     canvas[iy][ix] = "+"
             for dx in range(1, stride_x):
-                if cell & NORTH:
+                if cell & Maze.NORTH:
                     canvas[top][left + dx] = "-"
-                if cell & SOUTH:
+                if cell & Maze.SOUTH:
                     canvas[top + stride_y][left + dx] = "-"
-            if cell & WEST:
+            if cell & Maze.WEST:
                 canvas[top + 1][left] = "|"
-            if cell & EAST:
+            if cell & Maze.EAST:
                 canvas[top + 1][left + stride_x] = "|"
-            if cell == FT_PATTERN_CELL:
+            if cell == Maze.FT_PATTERN_CELL:
                 for dx in range(1, stride_x):
                     canvas[top + 1][left + dx] = "#"
     route = trace_path(maze)

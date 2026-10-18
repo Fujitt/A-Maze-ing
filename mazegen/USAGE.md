@@ -43,6 +43,8 @@ next_path = maze.solve()
   引数名は組み込みの `exit` と区別するため `exit_` ですが、プロパティ名は `exit` です。
 - `has_ft_pattern: bool`：迷路が小さく42を置けなかったときに `False` を返す、読み取り専用プロパティ。
   `Maze` は標準出力を直接操作しないので、必要なら呼出元で表示してください。
+- `Maze.NORTH`・`Maze.EAST`・`Maze.SOUTH`・`Maze.WEST`：`grid` のセルの壁ビット（1・2・4・8）を表すクラス定数。
+- `Maze.FT_PATTERN_CELL`：`grid` の42セルの値（31）を表すクラス定数。
 - `MazeError`：このパッケージが呼出元へ投げる例外。
 
 ## 公開範囲
@@ -58,6 +60,7 @@ next_path = maze.solve()
 | `maze.grid` | 迷路のコピーを返す、代入不可のプロパティ |
 | `maze.width` など | 作成時に渡した値を返す、代入不可のプロパティ |
 | `maze.has_ft_pattern` | 42を置けたかを返す、代入不可のプロパティ |
+| `Maze.NORTH` など | 壁ビットと42セルの値を表すクラス定数 |
 | `MazeError` | 引数・生成・解法の失敗を通知する例外 |
 
 迷路を作る `MazeGenerator`、経路を求める `solve` 関数は
@@ -97,6 +100,8 @@ next_path = maze.solve()
 `entry`・`exit` は、渡すときも読み出すときもタプル(x, y)です。
 通常の壁情報は0〜15、42セルは31です。
 下位4ビットが北1・東2・南4・西8の壁を表し、立っているビットが閉鎖を表します。
+値は `Maze.NORTH`・`Maze.EAST`・`Maze.SOUTH`・`Maze.WEST`・`Maze.FT_PATTERN_CELL` で参照でき、
+`mazegen.walls` などの内部モジュールをimportする必要はありません。
 生成開始時の15は未処理セルで、完成時には残りません。31だけが全閉鎖で残ります。
 この内部形式は課題の1桁16進数の出力形式とは異なります。
 出力時は`cell & 15`で31を15（f）に変換してください。
