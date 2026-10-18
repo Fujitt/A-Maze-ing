@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mazegen"
+version = "1.1.0"
+description = "A-Maze-ing reusable perfect and imperfect maze generator"
+requires-python = ">=3.10"
+readme = "mazegen/USAGE.md"
+license = {file = "LICENSE.md"}
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["build", "flake8", "mypy"]
+
+[tool.setuptools]
+packages = ["mazegen"]
+
+[tool.setuptools.package-data]
+mazegen = ["USAGE.md", "py.typed"]
+
+[tool.mypy]
+exclude = "(^build/|^\\.venv/)"

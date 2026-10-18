@@ -12,3 +12,5 @@ venv/
 # パッケージのビルドで生成されるもの
 build/
 *.egg-info/
+
+*.zip
