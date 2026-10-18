@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from mazegen import Maze
-from maze_view import render_maze, trace_path, write_output
+from a_maze_ing import validate_config, render_maze, trace_path, write_output
 
 
 class IntegrationTests(unittest.TestCase):
@@ -31,8 +31,17 @@ class IntegrationTests(unittest.TestCase):
                 "WIDTH=10\nHEIGHT=12\nENTRY=0,1\nEXIT=6,1\n"
                 f"OUTPUT_FILE={target}\nPERFECT=False\nSEED=42\n",
                 encoding="utf-8")
-            maze = Maze.from_config(str(config))
-            write_output(maze, maze.solve())
+            cf = validate_config(str(config))
+            # maze = Maze.from_config(str(config))
+            maze = Maze(
+                cf.width,
+                cf.height,
+                entry=cf.entry,
+                exit_=cf.exit_pos,
+                perfect=cf.perfect,
+                seed=cf.seed,
+            )
+            write_output(maze, maze.solve(), str(target))
             content = target.read_text(encoding="utf-8")
             lines = content.splitlines()
             self.assertEqual(len(lines), 16)

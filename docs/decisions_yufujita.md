@@ -21,13 +21,14 @@
 
 **影響**
 
-- `Config` は `mazegen/config_parse.py` で定義する。`Maze.from_config` が `Config` のメンバを1つずつ `Maze.__init__` に渡す（D14）。
+- `Config` は `a_maze_ing.py` で定義し、`mazegen` は `Config` を知らない。`main` が `Config` のメンバを1つずつ `Maze(...)` に渡す（D17）。
 
 **変更**
 
 - 2026-10-15：config のパースを `mazegen` に移したのに合わせて（D14）、影響の「`Config` はパッケージの外で定義し、`mazegen` は `Config` を知らない」を書き換えた。決定は変えていない。
+- 2026-10-17：config のパースをパッケージの外に戻したのに合わせて（D17）、影響を書き換えた。決定は変えていない。
 
-**関連**：D4、D7、D14
+**関連**：D4、D7、D14、D17
 
 ### D7. config の確認は `validate_config` の中で3段階に分け、`ConfigError` は大元の呼び出し元でだけ捕まえる
 
@@ -113,7 +114,7 @@
 
 ### D14. config のパースを `mazegen` に入れ、`Maze.from_config(path)` でも迷路を作れるようにする
 
-**状態**：決定（2026-10-15）
+**状態**：廃止（→ D17）
 
 **決定**
 
@@ -142,7 +143,7 @@
 
 - 2026-10-17：`OUTPUT_FILE` を `__init__` の引数にしない理由を足した。決定は変えていない。
 
-**関連**：D1、D4、D6、D7、D9
+**関連**：D1、D4、D6、D7、D9、D17
 
 ### D16. `OUTPUT_FILE` が `.txt` か、config ファイル自身でないかは `check_value_file` で確かめる
 
@@ -162,7 +163,7 @@
 - `.txt` に限ると、`a_maze_ing.py` のようなソースファイルを指定して上書きしてしまうのも防げる。
 - パスの文字列を比べるだけでは、`./config.txt`、シンボリックリンク、ハードリンクのように、別名で同じファイルを指すものを見逃す。`samefile` は実体（デバイスと inode）で比べるので、これらもまとめて弾ける。`realpath` を比べる確認は別に要らない。
 - config ファイルは読めた時点で存在するので、`OUTPUT_FILE` がまだないなら config と同じファイルではありえない。そのときは `samefile` を呼ばない（呼ぶと `FileNotFoundError` になる）。
-- `OUTPUT_FILE` は `Maze` では使わない（D14）ので、迷路生成クラスでは確かめられない。D8 で迷路生成クラスに任せたのは「迷路として成り立つ値か」なので、出力先の確認を config 側に置いても D8 とぶつからない。
+- `OUTPUT_FILE` は `Maze` では使わない（D17）ので、迷路生成クラスでは確かめられない。D8 で迷路生成クラスに任せたのは「迷路として成り立つ値か」なので、出力先の確認を config 側に置いても D8 とぶつからない。
 - config のパスを知っているのは `validate_config` なので、そこから `check_value_file` に渡すのが一番近い。
 
 **影響**
@@ -171,7 +172,42 @@
 - `OUTPUT_FILE` と config のパスは、どちらもカレントディレクトリから解釈する（config ファイルのあるディレクトリからではない）。
 - 出力先に書き込めるか（権限、親ディレクトリがあるか）はここでは確かめない（未決事項）。
 
-**関連**：D7、D8、D14
+**変更**
+
+- 2026-10-17：config のパースをパッケージの外に戻したのに合わせて（D17）、理由の「`OUTPUT_FILE` は `Maze` では使わない」の参照先を D14 から D17 に書き換えた。決定は変えていない。
+
+**関連**：D7、D8、D14、D17
+
+### D17. config のパースをパッケージの外（`a_maze_ing.py`）に戻し、`Maze.from_config` をなくす
+
+**状態**：決定（2026-10-17）
+
+**決定**
+
+- config のパース（`ConfigError`・`Config`・`validate_config` と、その中で呼ぶ3段階の関数）を `a_maze_ing.py` の中に置き、`mazegen/config_parse.py` は消す。処理の中身は D7・D16 のまま変えない。
+- `Maze.from_config` と `Maze.output_file` をなくす。`Maze` は値を1つずつ渡して作る形だけにする。
+- `ConfigError` は `a_maze_ing.py` で定義し、`Exception` を直接継承する。`MazeError` のサブクラスにはしない。
+- `mazegen` の公開名は `Maze`・`MazeError` の2つにする（`__init__.py`）。
+- `a_maze_ing.py` の `main` は、`validate_config` が返した `Config` のメンバを1つずつ `Maze(...)` に渡す。`OUTPUT_FILE` は `Maze` に渡さず、書き出すときに `config.output_file` を使う。
+
+**理由**
+
+- D14 で config をパッケージに入れたのは、config のパースが `a_maze_ing.py` の外にあるとライブコーディングのときによくない、という ynishiuc との話からだった。しかし ynishiuc のプルリクでは、`run_viewer` が `a_maze_ing.py` の中にない設計になっている。ビジュアライズを `a_maze_ing.py` の外に置いてよいなら、config のパースもパッケージに入れなくてよい。
+- パースは `a_maze_ing.py` の中に置くので、`a_maze_ing.py` の外にあるという心配もなくなる。`Maze` は config を import しないので、D14 の理由1つ目（wheel を別の環境に入れると `import mazegen` が `ModuleNotFoundError` になる）も起きない。
+- config のパスから作ると `OUTPUT_FILE` が必須キーになるので、出力ファイルが要らないエンドユーザーも config ファイルに書かなければならない。
+- `OUTPUT_FILE` は `.txt` に限っている（D16。`.py` などを上書きさせないため）。エンドユーザーは、使わない `.txt` ファイルを指定しなければならず使いづらい。
+- 値を1つずつ渡して作るときは `output_file` が要らないのに、config のパスから作るときは必須になる。作り方によって必要な値が変わる仕様は、設計として納得しにくい。
+- ファイルのパースには既存のパッケージがいろいろあるので、エンドユーザーにはそれを使ってもらえばよい。
+
+**影響**
+
+- D14 は廃止。D14 の影響に残していた「design.md の構成の概要・D1・D4 を書き換える」は要らなくなる。design.md はもともと「設定ファイルのパースはパッケージの外」なので、そのままでよい。
+- `mazegen/errors.py` は `MazeError` だけになる。循環 import を避けるという分けた理由はなくなったが、ファイルは残す。
+- `main` は `ConfigError` と `MazeError` を別々に捕まえる。互いにサブクラスではないので、`except` の順番は関係ない。
+- `mazegen/USAGE.md` から `from_config`・`output_file`・`ConfigError` と「設定ファイル」の節を外した。config ファイルの形式は、パッケージではなく `a_maze_ing.py` の説明として README に書く（まだ書いていない）。
+- config のパースがパッケージの外に戻ったので、D1 のとおり Pydantic を使うこともできる。今は dataclass のまま。
+
+**関連**：D1、D4、D6、D7、D14、D16
 
 ## 迷路生成クラス
 
@@ -242,16 +278,17 @@
 **影響**
 
 - 再生成の流れ：表示側が `Maze.generate()` を呼ぶ → `Maze.grid` と `Maze.solve()` → 表示。D3 の「迷路データを解く用の関数に渡す」部分は `Maze.generate()` の中に入る。
-- `Maze.__init__` は最後に `generate()` を呼ぶので、インスタンスを作った時点で解が入っている。解けない迷路なら `Maze(...)`・`Maze.from_config` が `MazeError` を投げる。
-- `solve` 関数はパッケージの公開名に入れない。公開名は D14 のとおり `Maze`・`MazeError`・`ConfigError` の3つ（`__init__.py`）。
+- `Maze.__init__` は最後に `generate()` を呼ぶので、インスタンスを作った時点で解が入っている。解けない迷路なら `Maze(...)` が `MazeError` を投げる。
+- `solve` 関数はパッケージの公開名に入れない。公開名は D17 のとおり `Maze`・`MazeError` の2つ（`__init__.py`）。
 - パッケージの使い方のドキュメントには、`solve` 関数ではなく `Maze.solve()` の呼び方を書く（D2）。
 
 **変更**
 
 - 2026-10-15：解を求めるタイミングを、`Maze.solve()` を呼んだときから `Maze.generate()` の中に移した。決定の2つ目〜4つ目と6つ目（`ValueError` を変換する場所）を書き換え、理由の2つ目〜4つ目と影響の2つ目を足した。解を `Maze.solve()` で返すこと、`MazeGenerator` が解かないことは変えていない。
 - 2026-10-15：D14 で `ConfigError` を公開したのに合わせて、影響の「公開名は `Maze` と `MazeError` だけになる」を書き換えた。決定は変えていない。
+- 2026-10-17：D17 で `from_config` をなくし `ConfigError` を公開しなくなったのに合わせて、影響の2つ目から `Maze.from_config` を消し、公開名を `Maze`・`MazeError` の2つに書き換えた。決定は変えていない。
 
-**関連**：D2、D3、D9、D10、D14
+**関連**：D2、D3、D9、D10、D14、D17
 
 ### D13. 値の確認は maze_generator.py の非公開関数にし、maze_validate.py には型の確認だけを残す
 
@@ -303,8 +340,12 @@
 - 迷路として成り立つ値の確認は `_check_arg_values` にまとめる（D13）が、「不完全迷路にできる大きさか」だけはその例外になる。`_check_arg_values` は今までどおり `perfect` を確かめない。
 - `MazeGenerator.generate()` は、`perfect` が `False` のとき `make_perfect` のあとに `make_imperfect` を呼ぶ。
 - 壁を開けたあとの確認に引っかかったときは、seed を変えてもらうメッセージにする。`Maze` は解けた grid だけを受け取る（D12）ので、再生成で失敗しても前の迷路はそのまま残る。
-- `Maze.generate()` は、`self._generator.generate()` が投げる `ValueError` も `MazeError` に変える必要がある（2026-10-16 時点ではまだ変えていない）。
+- `Maze.generate()` は、`self._generator.generate()` が投げる `ValueError` も `MazeError` に変える。`Maze.__init__` は `generate()` を呼ぶだけで、例外を包み直さない。
 - USAGE.md の説明も、作り直さない形に直す。
+
+**変更**
+
+- 2026-10-17：`Maze.generate()` で `ValueError` を `MazeError` に変えるようにしたので、影響の4つ目から「まだ変えていない」を消し、`__init__` が包み直さないことを足した。決定は変えていない。
 
 **関連**：D8、D12、D13
 
