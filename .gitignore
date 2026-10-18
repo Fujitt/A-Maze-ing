@@ -13,4 +13,5 @@ venv/
 build/
 *.egg-info/
 
-*.zip
+# 課題側提供ファイル(開発中のテスト用)
+maze_analyzer.py
