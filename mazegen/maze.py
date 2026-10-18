@@ -24,7 +24,7 @@ class Maze:
         *,
         entry: tuple[int, int],
         exit_: tuple[int, int],
-        perfect: bool,
+        perfect: bool = False,
         seed: int | None = None,
     ) -> None:
         """Check the arguments, then generate the first maze.
@@ -37,7 +37,8 @@ class Maze:
             height: Maze height in cells.
             entry: Entry cell as (x, y).
             exit_: Exit cell as (x, y).
-            perfect: Whether the maze must be perfect.
+            perfect: Whether the maze must be perfect. False by default,
+                so an imperfect maze is made when it is not given.
             seed: Random seed, or None.
 
         Raises:
