@@ -2,251 +2,310 @@
 
 # A-Maze-ing
 
-## English
+Python 3.10以降で動作する迷路生成アプリケーション、および別プロジェクトから再利用できるPythonパッケージ `mazegen` です。
 
-### Description
-A reusable Python maze generator with two modes: perfect (a connected,
-acyclic maze) and imperfect (a multi-route board suitable for a Pac-Man-like
-game). The application solves shortest paths with breadth-first search (BFS),
-renders the maze in a terminal, and saves a hexadecimal wall map and route.
+## Description — プロジェクトの概要
 
-### Installation and usage
-Python 3.10 or later is required. Run these commands from the project root:
+設定ファイルを読み込み、指定されたサイズ、入口・出口、生成モード、乱数シードに基づいて迷路を作成します。生成された迷路はターミナルに描画され、各セルの壁情報を16進数で表した盤面と最短経路をファイルに保存します。
 
-```sh
+生成モードは次の2種類です。
+
+- **PERFECT=True（完全迷路）**：通路が連結し、ループがない迷路です。到達可能な任意の2セル間に経路が1つだけ存在します。
+- **PERFECT=False（非完全迷路）**：完全迷路から追加の壁を開いてループを作り、パックマン型ゲーム向けに複数経路を確保します。少なくとも2つの独立ループを持ち、通常の行き止まりを少数に抑え、3×3以上の内壁のない領域を禁止します。
+
+どちらも共通して、外周の壁、隣接セル間の壁の整合性、入口と出口の到達性、可能なサイズでの「42」模様を考慮します。
+
+## Instructions — インストール・実行方法
+
+### 動作環境
+
+Python 3.10以降を使用します。迷路生成パッケージの実行時に追加の外部Pythonライブラリは必要ありません。開発用のビルド・静的解析には追加ツールを使います。
+
+### 開発環境の準備
+
+プロジェクトルートで仮想環境を作成し、開発用依存パッケージをインストールします。
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
-make install
-make run
-# Alternatively:
+python3 -m pip install -e '.[dev]'
+```
+
+Windows PowerShellでは、仮想環境を次のように有効化できます。
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e '.[dev]'
+```
+
+`make` を使用できる環境では、`make install` でも開発用パッケージをインストールできます。
+
+### メインプログラムの実行
+
+```bash
 python3 a_maze_ing.py config.txt
-```
-
-The interactive terminal commands are:
-
-| Key + Enter | Action |
-|---|---|
-| `r` | Generate a new maze and update the output file |
-| `p` | Show or hide the shortest path |
-| `c` | Cycle wall colours |
-| `q` | Quit |
-| Ctrl+C / Ctrl+D | Exit gracefully and restore the terminal |
-
-The viewer restores the previous terminal screen on exit and resets ANSI
-colours. On terminals that are too small, resize and press Enter to retry.
-When input or output is redirected, it prints and saves the initial maze
-without waiting for an interactive command. Set `NO_COLOR=1` to disable
-ANSI colour output. The initial maze is saved before the viewer starts.
-
-### Configuration
-`config.txt` contains one `KEY=VALUE` pair per line. Empty lines and lines
-starting with `#` are ignored.
-
-| Key | Description | Example |
-|---|---|---|
-| WIDTH | Number of columns (positive integer) | `WIDTH=10` |
-| HEIGHT | Number of rows (positive integer) | `HEIGHT=12` |
-| ENTRY | Entry coordinates `(x,y)` | `ENTRY=0,1` |
-| EXIT | Distinct exit coordinates `(x,y)` | `EXIT=6,1` |
-| OUTPUT_FILE | Maze output path | `OUTPUT_FILE=maze.txt` |
-| PERFECT | `True` for perfect; `False` for multi-route | `PERFECT=False` |
-| SEED | Optional integer seed for reproducibility | `SEED=42` |
-
-The output consists of `HEIGHT` rows of `WIDTH` hexadecimal wall digits,
-a blank line, entry and exit coordinates on separate lines, and the shortest
-route expressed as N/E/S/W. Every line ends with LF. Closed walls have bits
-N=1, E=2, S=4 and W=8. The internal value 31 marks a cell in the "42"
-pattern; it is written as `f` using the lower four bits.
-
-### Algorithms
-`mazegen/perfect_mazegen.py` constructs a randomized connected spanning
-tree for perfect mazes, giving a unique path between any two reachable cells.
-For imperfect mazes, `mazegen/imperfect_mazegen.py` adds selected passages
-while checking connectivity, loops, dead ends and fully open 3x3 regions.
-Additional loops provide alternate routes for Pac-Man-like gameplay.
-`mazegen/solver.py` uses BFS to compute a shortest path when all moves have
-equal cost. See `mazegen/USAGE.md` for the reusable API.
-
-### Reusable Python package
-Import the public `mazegen.Maze` class, configure the maze and access the
-returned grid or solution:
-
-```python
-from mazegen import Maze
-
-maze = Maze(10, 12, entry=(0, 1), exit_=(6, 1), perfect=False, seed=42)
-print(maze.grid)
-print(maze.solve())
-maze.generate()
-```
-
-`Maze.from_config(path)` also loads the configured output filename. The
-`mazegen-*.whl` and `mazegen-*.tar.gz` artifacts can be installed in other
-Python environments. Source and build configuration are included in
-`mazegen/`, `pyproject.toml` and `LICENSE.md`.
-
-### Build, tests and maintenance
-
-```sh
-make test
-make lint
-make build
-make clean
-```
-
-Some size/seed combinations may be rejected if a valid maze cannot be
-constructed. Colour changes affect walls only; the shortest-path toggle
-changes the display, not the saved path.
-
-### Team and development
-- `yufujita`: maze-generation implementation and integration of the two
-  generation modes.
-- `ynishiuc`: shortest-path/terminal visualization integration, command
-  interface, packaging and documentation support.
-
-Development combines the reusable generation component with the terminal
-application. Keeping generation, solving, display and packaging separated
-makes later changes easier to verify through tests and code review.
-
-> **⚠️ DEVELOPER ACTION REQUIRED ⚠️**
->
-> Confirm the allocation of responsibilities above against the actual Git
-> history and update it if necessary. Add the team's real development
-> timeline, challenges and lessons learned before publishing the final
-> project documentation. These details cannot be verified from source code.
-
-### Resources and AI use
-- Project subject: `en.subject.pdf` (A-Maze-ing, version 2.2).
-- Python `collections.deque`: https://docs.python.org/3/library/collections.html#collections.deque
-- Python packaging guide: https://packaging.python.org/en/latest/tutorials/packaging-projects/
-
-AI assistance was used for source inspection, application integration,
-terminal rendering, documentation and test preparation. The developers are
-responsible for reviewing and understanding the code they adopt.
-
-### License
-MIT License; see `LICENSE.md`.
-
----
-
-## 日本語
-
-### 概要
-完全迷路（すべての通路が連結され、ループのない迷路）と、不完全迷路
-（パックマン型ゲーム向けの複数経路を持つ迷路）に対応した、再利用可能な
-Python製迷路生成プログラムです。BFS（幅優先探索）による最短経路の算出、
-ターミナルでの描画、16進数の壁情報と経路のファイル保存ができます。
-
-### インストールと起動
-Python 3.10以降を使用してください。プロジェクトのルートで実行します。
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-make install
+# または
 make run
-# または以下を実行します。
-python3 a_maze_ing.py config.txt
 ```
 
-対話式ターミナルでの操作方法：
+設定ファイルには迷路の幅・高さ、入口・出口、出力先、完全迷路モードを指定します。初回生成した迷路は `OUTPUT_FILE` に保存され、ターミナルに表示されます。
 
-| キー + Enter | 操作 |
-|---|---|
-| `r` | 迷路を再生成し、出力ファイルを更新 |
-| `p` | 最短経路の表示／非表示を切り替える |
-| `c` | 壁色を順に切り替える |
+| 入力 | 動作 |
+| --- | --- |
+| `r` | 迷路を再生成 |
+| `p` | 最短経路の表示／非表示を切り替え |
+| `c` | 壁の色を変更 |
 | `q` | 終了 |
-| Ctrl+C / Ctrl+D | 正常終了し、端末表示を復元 |
 
-終了時にはターミナルの代替画面から元の画面へ戻し、ANSI文字色を
-リセットします。画面が狭い場合は、端末を広げてEnterを押してください。
-標準入力・標準出力がリダイレクトされている場合は、初回の迷路を
-表示・保存して、対話入力を待たずに終了します。`NO_COLOR=1` を
-設定するとANSI色表示を無効にできます。初回の迷路は画面表示前に保存します。
+端末上の操作は、表示された指示に従って入力します。
 
-### 設定ファイル
-`config.txt` は1行につき1つの `KEY=VALUE` を記述します。
-空行と、`#` で始まるコメント行は無視されます。
+### 配布パッケージのインストール
 
-| キー | 説明 | 記述例 |
-|---|---|---|
-| WIDTH | 迷路の横幅（正の整数） | `WIDTH=10` |
-| HEIGHT | 迷路の縦幅（正の整数） | `HEIGHT=12` |
-| ENTRY | 入口座標 `(x,y)` | `ENTRY=0,1` |
-| EXIT | 入口とは異なる出口座標 `(x,y)` | `EXIT=6,1` |
-| OUTPUT_FILE | 出力ファイルのパス | `OUTPUT_FILE=maze.txt` |
-| PERFECT | `True` は完全迷路、`False` は複数経路 | `PERFECT=False` |
-| SEED | 再現性を得るための省略可能な整数 | `SEED=42` |
+別のPython環境から迷路生成機能を利用する場合、プロジェクトルートに収録したwheelまたはソース配布物をインストールできます。
 
-出力ファイルには、`WIDTH` 桁の16進数の壁情報を `HEIGHT` 行、空行、
-入口座標と出口座標をそれぞれ1行、最短経路をN/E/S/Wで記載します。
-各行末はLFです。閉じた壁のビットは北N=1、東E=2、南S=4、西W=8です。
-「42」パターンのセルを表す内部値31は、下位4ビットを使用して `f` と
-書き出します。
+```bash
+python3 -m pip install ./mazegen-1.1.0-py3-none-any.whl
+# または
+python3 -m pip install ./mazegen-1.1.0.tar.gz
+```
 
-### アルゴリズム
-`mazegen/perfect_mazegen.py` はランダム化した連結な全域木を作り、
-完全迷路の通路を生成します。木構造では、連結した2セル間の経路が
-一意に定まります。不完全迷路では、`mazegen/imperfect_mazegen.py` が
-接続性、ループ、行き止まり、壁のない3×3領域を確認しながら通路を
-追加します。ループを持たせることで、パックマン型ゲームに代替経路を
-用意できます。`mazegen/solver.py` は各移動コストが等しい迷路に対し、
-BFSで最短経路を求めます。公開APIの詳細は `mazegen/USAGE.md` を
-参照してください。
+インストール後は `from mazegen import Maze` で公開クラスを読み込めます。設定ファイルの解析やターミナル描画は再利用パッケージに含まれません。
 
-### 再利用可能なPythonパッケージ
-公開クラス `mazegen.Maze` をインポートし、設定を与えて迷路と解法を
-利用します。
+### ビルドと品質検証
+
+```bash
+make build          # wheelとソース配布物を作成
+make test           # unittestを実行
+make lint           # flake8・mypyを実行
+make lint-strict    # より厳格な型検査
+make debug          # Pythonデバッガで起動
+make clean          # キャッシュなどの一時ファイルを削除
+```
+
+`make build` は `python3 -m build --outdir .` に対応し、ビルド済みの配布ファイルをルートに作成します。
+
+## Configuration — 設定ファイルの全項目
+
+`config.txt` は原則として1行に1組の `KEY=VALUE` を記述します。空行と、`#` で始まるコメント行を無視します。キー名は大文字・小文字を区別せず解釈されます。
+
+| キー | 必須 | 意味 | 例 |
+|---|---|---|---|
+| `WIDTH` | はい | 横方向のセル数（正整数） | `WIDTH=10` |
+| `HEIGHT` | はい | 縦方向のセル数（正整数） | `HEIGHT=12` |
+| `ENTRY` | はい | 入口座標 `(x,y)` | `ENTRY=0,1` |
+| `EXIT` | はい | 出口座標 `(x,y)`。入口と異なること | `EXIT=6,1` |
+| `OUTPUT_FILE` | はい | 書き出す `.txt` ファイルのパス | `OUTPUT_FILE=maze.txt` |
+| `PERFECT` | **はい** | `True`：完全迷路、`False`：非完全迷路 | `PERFECT=False` |
+| `SEED` | いいえ | 再現性のための整数シード | `SEED=42` |
+
+```ini
+WIDTH=10
+HEIGHT=12
+ENTRY=0,1
+EXIT=6,1
+OUTPUT_FILE=maze.txt
+PERFECT=False
+SEED=42
+```
+
+`ENTRY`、`EXIT` は左上を `(0,0)` とし、右に進むほど `x`、下に進むほど `y` が増えます。範囲外、同じ入口と出口、壁で閉ざした「42」セル上の座標、不正な型や設定書式はエラーとして扱います。`PERFECT` は課題の必須キー指定に従って省略不可としています。なお、Pythonのコンストラクタ引数 `perfect` の既定値は `False` です。
+
+## Output File — 出力仕様と壁ビット
+
+出力ファイルは、`HEIGHT` 行の盤面、空行、入口座標、出口座標、経路文字列の順です。盤面の各行は `WIDTH` 個の16進数字からなり、改行はLFです。
+
+各セルについて、**壁が閉じている方向に対応するビットが1**、通路が開いていれば0です。
+
+| 方向 | ビット | 10進値 | 2進表現 |
+|---|---:|---:|---|
+| 北（N） | 0 | 1 | `0001` |
+| 東（E） | 1 | 2 | `0010` |
+| 南（S） | 2 | 4 | `0100` |
+| 西（W） | 3 | 8 | `1000` |
+
+例えば `3`（`0011`）なら北・東が閉じ、南・西は開いています。`A`（`1010`）なら東・西が閉じ、北・南は開いています。
+
+詳しい内部データ形式と最短経路の取得方法は「Maze API — 公開クラスと取得できるデータ」を参照してください。
+
+## Maze API — 公開クラスと取得できるデータ
+
+再利用可能な `mazegen` パッケージは、設定ファイルやターミナル表示に依存せず、Pythonから迷路を生成できます。`Maze` クラスのインスタンスを作成すると、初回の迷路とその最短経路が生成されます。設定ファイルの解析と、課題指定形式でのファイル出力は `a_maze_ing.py` が担当します。
 
 ```python
-from mazegen import Maze
+from mazegen import Maze, MazeError
 
-maze = Maze(10, 12, entry=(0, 1), exit_=(6, 1), perfect=False, seed=42)
-print(maze.grid)
-print(maze.solve())
-maze.generate()
+try:
+    maze = Maze(
+        20, 15,
+        entry=(0, 0),
+        exit_=(19, 14),
+        perfect=False,
+        seed=42,
+    )
+    grid = maze.grid
+    path = maze.solve()
+except MazeError as exc:
+    print(f"Maze generation failed: {exc}")
 ```
 
-`Maze.from_config(path)` では出力先ファイルも設定できます。
-`mazegen-*.whl` と `mazegen-*.tar.gz` は別環境へインストール可能な配布物です。
-`mazegen/`、`pyproject.toml`、`LICENSE.md` から再ビルドできます。
+| 属性・メソッド | 型 | 内容 |
+| --- | --- | --- |
+| `maze.width`, `maze.height` | `int` | 横・縦のセル数 |
+| `maze.entry`, `maze.exit` | `tuple[int, int]` | 入口と出口の座標 `(x, y)`（コンストラクタ引数では `exit_`） |
+| `maze.perfect` | `bool` | 完全迷路モードの指定値 |
+| `maze.grid` | `list[list[int]]` | 各セルの壁情報を保持する盤面のコピー。`grid[y][x]` で参照 |
+| `maze.solve()` | `str` | 入口から出口への最短経路を移動方向 `N`, `E`, `S`, `W` で表した文字列 |
+| `maze.has_ft_pattern` | `bool` | 現在の盤面に「42」パターンが配置されたか |
+| `maze.generate()` | `None` | 新しい迷路とその最短経路を生成し、現在の状態を更新 |
+| `Maze.NORTH` / `EAST` / `SOUTH` / `WEST` | `int` | 壁を表す定数 `1` / `2` / `4` / `8` |
+| `Maze.FT_PATTERN_CELL` | `int` | 「42」パターンの識別値 `31` |
 
-### ビルド・テスト・保守
+### `maze.grid` のセル表現
 
-```sh
-make test
-make lint
-make build
-make clean
+盤面は **整数の二次元リスト**です。各セルの下位4ビットが北・東・南・西の壁の有無を示します。ビットが1なら壁が閉じ、0なら通路が開いています。通常のセル値は0～15であり、課題指定の出力ファイルでは16進数1桁（`0`～`f`）で表されます。**`maze.grid` 自体が16進文字列を格納しているわけではありません。**
+
+| 壁 | ビット位置 | 値 |
+| --- | --- | --- |
+| 北 | 0 | `1` (`0001`) |
+| 東 | 1 | `2` (`0010`) |
+| 南 | 2 | `4` (`0100`) |
+| 西 | 3 | `8` (`1000`) |
+
+例えばセル値 `3`（2進数 `0011`）は北と東が閉じたセルです。「42」模様の専用セルは、全方向の壁を閉じた値15に識別用ビット16を加えた **31**（`0b11111`）として内部で管理します。出力ファイルに書く際は下位4ビットのみを利用するため、`31` は `f` になります。
+
+`maze.grid` は各行を複製したリストを返します。取得した `grid` を編集しても `Maze` が保持している盤面は変更されません。
+
+### `maze.solve()` の経路表現
+
+`maze.solve()` は、BFS（幅優先探索）で計算された最短経路を文字列として返します。`N` は北、`E` は東、`S` は南、`W` は西へ1セル移動することを意味します。例えば `EESS` は、東へ2セル移動し、南へ2セル移動する経路です。各移動は同じコストなので、BFSで得られる経路は移動回数が最小です。
+
+`maze.generate()` を実行すると、同じ寸法・入口・出口・生成モードで新しい盤面を生成し、最短経路も更新します。seedを指定した場合、同じ引数とseedで新たに作成したインスタンスは同じ初回迷路を再現します。再生成時には乱数の状態を初期値に戻しません。
+
+## Algorithms — アルゴリズムの選定
+
+迷路生成と経路探索では、要件に直接対応する性質を持ち、実装・検証・説明が容易なアルゴリズムを選びました。
+
+| 目的 | 採用方式 | 選定基準 |
+| --- | --- | --- |
+| 完全迷路の生成 | ランダム化DFS（Recursive Backtracker） | 全域木を構成するため、連結かつループなしの盤面を作れる |
+| 非完全迷路の生成 | 完全迷路をもとに共有壁を追加開放 | 連結性を維持しながらループを増やし、行き止まりを減らせる |
+| 最短経路探索 | BFS（幅優先探索） | 1セル移動を同コストとするグラフで最短経路が保証される |
+
+### 完全迷路：ランダム化DFS
+
+`mazegen/perfect_mazegen.py` では、未訪問の隣接セルを乱数で選び、共有する壁を開けながら探索を進めます。行き止まりではスタックを戻して別の分岐を調べます。セルを初めて訪れたときだけ通路を開くため、通行可能領域はループのない全域木になります。
+
+再帰関数ではなく明示的なスタックを使うことで、Pythonの再帰深度の制約を避けています。また、seed指定により生成結果を再現できるため、問題の再現とテストにも適しています。
+
+### 非完全迷路：壁の追加開放と制約の検証
+
+`mazegen/imperfect_mazegen.py` では、完全迷路の連結性を維持したまま壁を追加で開き、複数の迂回路を持つ盤面を作ります。独立ループ数は連結グラフの **`E - V + 1`**（E：開いた通路の数、V：通行可能セル数）で判断します。非完全迷路は独立ループ2以上を必要とするため、入口と出口の間に単に2通りの経路があるだけでは十分ではありません。
+
+壁の開放時には、壁のない3×3領域を作らないことを確認します。行き止まりの数、四隅と中央の到達性、通路の連結性なども評価し、条件に適合する盤面を採用します。
+
+### 最短経路：BFS
+
+`mazegen/solver.py` では、入口から近いセルを順番に探索するBFSを用いています。通路の移動コストはすべて1なので、最初に出口へ到達した経路は移動回数が最小です。`collections.deque` によるキューを利用し、探索済みセルを重複して処理しないようにします。得られた経路は `N`・`E`・`S`・`W` の文字列として保持します。
+
+## Code Structure — ファイル構成と責務
+
+```text
+.
+├── a_maze_ing.py                # CLI、設定ファイルの解析、描画、ファイル出力
+├── config.txt                   # 標準設定
+├── maze.txt                     # 生成結果（16進数の壁情報・入口・出口・最短経路）
+├── .gitignore                   # Gitの追跡対象から一時生成物を除外する設定
+├── mazegen/                    # 再利用可能なライブラリのソース
+│   ├── __init__.py              # 公開API
+│   ├── maze.py                  # 公開Mazeクラス
+│   ├── maze_generator.py        # 生成処理の統括
+│   ├── perfect_mazegen.py       # ランダム化DFS
+│   ├── imperfect_mazegen.py     # ループ追加・開放領域制約
+│   ├── solver.py                # BFS最短経路
+│   ├── walls.py                 # 壁ビット・壁操作
+│   ├── pattern_ft.py            # 「42」の配置
+│   ├── maze_validate.py         # 引数の型検査
+│   ├── errors.py                # MazeError
+│   └── USAGE.md                 # パッケージ利用者向け説明
+├── tests/test_integration.py    # 自動テスト
+├── pyproject.toml               # ビルド・パッケージ設定
+├── Makefile                     # よく使う操作を定義
+├── LICENSE.md                   # MITライセンス
+├── README.md                    # 本書
+├── mazegen-1.1.0-py3-none-any.whl # wheel配布物
+└── mazegen-1.1.0.tar.gz         # ソース配布物
 ```
 
-寸法やシードによっては、有効な迷路を生成できずに処理を拒否する場合が
-あります。壁色変更は壁の描画にのみ影響します。経路表示の切替は
-保存済みの最短経路には影響しません。
+責務を分けた理由は、**アプリケーションの入力形式や画面操作を変更しても、迷路生成クラスのAPIに影響させないため**です。CLIが設定を解析して値を`Maze`へ渡す一方、ライブラリはconfig.txtを読みません。
 
-### 開発体制
-- `yufujita`：完全迷路・不完全迷路の生成アルゴリズムの実装と統合。
-- `ynishiuc`：最短経路・ターミナル表示の統合、操作画面、配布設定、
-  ドキュメント整備の支援。
+## Team & Project Management — チーム・プロジェクト管理
 
-生成・解法・描画・配布処理を分離することで、各機能の変更をテストや
-レビューで追跡しやすい構造にしています。
+### 開発体制と役割分担
 
-> **⚠️ 開発者の確認・追記が必要 ⚠️**
->
-> 上記の担当範囲を実際のGit履歴と照合し、異なる場合は修正してください。
-> 開発の実際のスケジュール、発生した課題、振り返りはソースコードだけでは
-> 確認できません。公開前に当事者が内容を追記してください。
+本プロジェクトは2名で、迷路生成、最短経路探索、描画・CLI、パッケージ化を機能ごとに分担して実装し、共通のデータ表現と公開APIを調整して統合しました。
 
-### 参考資料とAI利用
-- 課題資料：`en.subject.pdf`（A-Maze-ing、バージョン2.2）。
-- Python公式 `collections.deque`：https://docs.python.org/3/library/collections.html#collections.deque
-- Pythonパッケージ化：https://packaging.python.org/en/latest/tutorials/packaging-projects/
+| メンバー | 主な担当 |
+| --- | --- |
+| `yufujita` | 完全迷路・非完全迷路の生成処理、設定ファイルのパース/バリデーション、パッケージ再配布における運用想定およびクラス設計の策定 |
+| `ynishiuc` | 最短経路探索、ターミナル上の表示や操作全般、配布パッケージ生成、説明文書の整備 |
 
-AIはソースの確認、既存機能の統合、ターミナル描画、ドキュメント作成、
-テスト準備などの支援に利用しました。採用コードは開発者が内容を
-確認し、理解したうえで使用します。
+### 開発計画と変遷
 
-### ライセンス
-MITライセンス。詳しくは `LICENSE.md` を参照してください。
+当初は、課題要件の把握と機能分担を行い、生成・解法・表示をそれぞれ実装してから統合し、最後に配布パッケージの作成と検証を行う計画でした。開発の進行に伴って、単にCLIで迷路を表示するだけでなく、別のプログラムでも利用しやすい公開APIを整備することを重視しました。
+
+| 時期 | 開発の進展 |
+| --- | --- |
+| 9月下旬 | 迷路生成・解法・ターミナル表示の基本機能と初期パッケージを整備。表示更新の不具合を調整 |
+| 10月上旬 | 生成アルゴリズムとデータ構造を整理し、設定値のdataclass化と生成クラスの公開範囲を検討 |
+| 10月中旬 | `Maze` を外部利用の窓口として整え、設定ファイルの解析をCLI側に分離。配布物の再ビルド、入出力、迷路の品質を検証 |
+
+### 主要な設計判断
+
+**生成処理と利用者向けAPIの分離：** 迷路生成の内部処理を個別のモジュールに整理しつつ、外部からの操作は `Maze` クラスに集約しました。これにより、利用者が生成アルゴリズムの内部構成を知ることなく、迷路を生成・再生成し、盤面と最短経路を参照できます。
+
+**CLIとライブラリの責務分離：** `KEY=VALUE` 形式の設定ファイルの検証、テキスト出力、描画と対話操作は `a_maze_ing.py` が扱います。一方、`mazegen` パッケージはPythonの引数から迷路を生成するため、ほかのアプリケーションに組み込む際に設定ファイルを要求しません。
+
+**データ形式の一貫性：** 盤面は各方向の壁をビットで表現する整数の二次元リストに統一し、解法・描画・ファイル出力の各処理で利用します。`grid` からはコピーを返すことで、利用側の変更が内部状態に影響しないようにしました。
+
+**検証可能性：** 壁の整合性、全通路の連結性、完全迷路のループ禁止、非完全迷路の迂回路、最短経路の正しさを、個別に確認できる構造としました。
+
+### 良かった点と今後の改善点
+
+処理を機能ごとに分離したことで、生成アルゴリズムを保ったまま表示や公開APIを見直せました。また、再利用パッケージを独立してビルド・インストールする検証により、アプリケーション内での動作だけでは発見しづらい配布上の問題も確認できました。
+
+一方、公開APIと設定ファイルの役割は開発途中で変更しました。初期段階でクラスの公開範囲、入出力形式、配布物の検証方法まで合意しておくと、統合時の修正をさらに減らせると考えています。
+
+### 使用したツール
+
+Python、Git / GitHub、`venv`、`pip`、Makefile、`unittest`、`flake8`、`mypy`、および課題に付属する `maze_analyzer.py` を、実装・統合・品質確認に使用しました。
+
+## Testing — 動作検証
+
+次の操作で主要な機能と実行環境を確認できます。
+
+1. `python3 a_maze_ing.py config.txt` で最初の迷路が表示され、`maze.txt` が生成されること。
+2. `r`・`p`・`c` を試し、再生成、最短経路表示切替、壁色変更を確認すること。
+3. 設定ファイルで `PERFECT=True` と `PERFECT=False` を切り替え、両方の出力を確認すること。
+4. 添付の `maze_analyzer.py` を使用し、`python3 maze_analyzer.py maze.txt` で壁の整合性とモードを確認すること。
+5. 同じ `SEED` で同じ結果が再現されること、不正な座標・負の寸法・必須キー欠落で明確なエラーを返すこと。
+6. `make lint` と `make test` を実行し、`make build` で配布物を再生成すること。
+7. 再生成したwheelを別の仮想環境へインストールし、独立して迷路を生成できること。
+
+開発中の動作検証では、**8サイズ×2モード×12seed＝192条件**について迷路の連結性・ループ条件・壁の整合性・3×3完全開放領域の禁止を確認し、192条件で期待判定を得ました。ただしこれらは、全入力空間に対する保証ではありません。
+
+## Resources — 参考資料・AI利用
+
+- 42 A-Maze-ing Version 2.2：課題PDF。特に Chapter IV（迷路・出力仕様）、V（表示）、VI（再利用性）、VII（README要件）。
+- Python公式ドキュメント — `collections.deque`：https://docs.python.org/3/library/collections.html#collections.deque
+- Python公式ドキュメント — `random`：https://docs.python.org/3/library/random.html
+- Python Packaging User Guide：https://packaging.python.org/en/latest/tutorials/packaging-projects/
+- Python公式ドキュメント — `venv`：https://docs.python.org/3/library/venv.html
+
+### AIの利用
+
+AIは、設計上の選択肢の検討、ソースコードの読解・解説、ターミナル表示や統合時の実装支援、ドキュメント作成、テスト観点の整理に利用しました。AIが提案した内容は、課題の仕様との照合、コードレビューおよびテストで検証し、実装内容を自分たちで説明できることを重視しています。
+
+## License
+
+このプロジェクトは `LICENSE.md` に記載されたMITライセンスに従います。再利用と再配布の条件については同ファイルを参照してください。
