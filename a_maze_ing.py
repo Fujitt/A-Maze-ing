@@ -182,7 +182,7 @@ def run_viewer(maze: Maze, output_file: str) -> int:
                     maze.generate()
                     write_output(maze, maze.solve(), output_file)
                     message = "Maze regenerated and output file updated."
-                except (ValueError, OSError) as exc:
+                except (MazeError, ValueError, OSError) as exc:
                     message = f"Regeneration failed: {exc}"
             elif choice == "p":
                 show_path = not show_path
